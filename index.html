@@ -1,0 +1,3601 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Load Inter & JetBrains Mono Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Load Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+          colors: {
+            canvas: '#FAFAFA',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Crisp light-first base styling inspired by Linear & Copilot Money */
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #FAFAFA;
+      color: #18181B;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Enforce tabular numerals across all financial figures, dates, and percentages */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Smooth drawer & modal transitions */
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.97) translateY(6px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.16s ease-out forwards;
+    }
+    .animate-slide-right {
+      animation: slideInRight 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .animate-pop-in {
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Subtle custom scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #E4E4E7;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #D4D4D8;
+    }
+  </style>
+</head>
+<body class="bg-[#FAFAFA] text-zinc-900 min-h-screen flex flex-col selection:bg-zinc-900 selection:text-white">
+
+  <!-- ======================================================================= -->
+  <!-- TOP NAVIGATION BAR (Strictly Capped at 5 Top-Level Tabs)                -->
+  <!-- ======================================================================= -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3 xl:h-16 xl:py-0">
+        
+        <!-- Left: Brand + 5 Top-Level Navigation Tabs -->
+        <div class="flex items-center gap-3 sm:gap-5 flex-wrap">
+          <!-- Brand Logo -->
+          <button onclick="switchTab('dashboard')" class="flex items-center gap-2.5 text-left focus:outline-none group">
+            <div class="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center shadow-2xs group-hover:bg-zinc-800 transition-colors">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 17l6-6 4 4 8-8" />
+                <path d="M17 7h4v4" />
+              </svg>
+            </div>
+            <span class="font-semibold text-[15px] tracking-tight text-zinc-900">SignalFolio</span>
+          </button>
+
+          <!-- 5 Top-Level Tabs -->
+          <nav aria-label="Primary Navigation" class="flex items-center bg-zinc-100/90 p-1 rounded-lg border border-zinc-200/70 flex-wrap gap-0.5">
+            <button
+              id="tab-btn-dashboard"
+              onclick="switchTab('dashboard')"
+              class="px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium rounded-md transition-all"
+            >
+              Dashboard
+            </button>
+
+            <button
+              id="tab-btn-performance"
+              onclick="switchTab('performance')"
+              class="px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium rounded-md transition-all flex items-center gap-1.5"
+            >
+              <span>Performance</span>
+              <span class="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 tabular-nums">+11.4% YTD</span>
+            </button>
+
+            <button
+              id="tab-btn-risk-radar"
+              onclick="switchTab('risk-radar')"
+              class="px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium rounded-md transition-all flex items-center gap-1.5"
+            >
+              <span>Risk Radar</span>
+              <span id="risk-radar-nav-badge" class="inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-amber-100 text-amber-800 tabular-nums">2</span>
+            </button>
+
+            <button
+              id="tab-btn-opportunities"
+              onclick="switchTab('opportunities')"
+              class="px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium rounded-md transition-all"
+            >
+              Opportunities
+            </button>
+
+            <button
+              id="tab-btn-alerts"
+              onclick="switchTab('alerts')"
+              class="px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium rounded-md transition-all"
+            >
+              Alerts
+            </button>
+          </nav>
+        </div>
+
+        <!-- Right: Top-Right Header Action Buttons ("Deploy Cash" & "Soft Rebalance") -->
+        <div class="flex items-center gap-2">
+          <button
+            onclick="openSoftRebalanceDrawer()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs sm:text-[13px] font-medium transition-colors shadow-2xs"
+          >
+            <svg class="w-3.5 h-3.5 text-zinc-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="16 3 21 3 21 8" />
+              <line x1="4" y1="20" x2="21" y2="3" />
+              <polyline points="21 16 21 21 16 21" />
+              <line x1="15" y1="15" x2="21" y2="21" />
+              <line x1="4" y1="4" x2="9" y2="9" />
+            </svg>
+            <span>Soft Rebalance</span>
+          </button>
+
+          <button
+            onclick="openDeployCashDrawer()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs sm:text-[13px] font-medium transition-colors shadow-2xs"
+          >
+            <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="1" x2="12" y2="23" />
+              <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+            </svg>
+            <span>Deploy Cash</span>
+          </button>
+        </div>
+
+      </div>
+    </div>
+  </header>
+
+  <!-- ======================================================================= -->
+  <!-- MAIN CONTENT CONTAINER                                                  -->
+  <!-- ======================================================================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+    <!-- PERSISTENT SUMMARY STRIP -->
+    <section aria-label="Portfolio Summary Strip" class="bg-white rounded-xl border border-zinc-200 px-4 py-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-4 shadow-2xs">
+      <!-- Core Financial Telemetry -->
+      <div class="flex flex-wrap items-center gap-4 sm:gap-6 tabular-nums">
+        <div>
+          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block">Portfolio Value</span>
+          <span id="strip-portfolio-value" class="text-base sm:text-lg font-bold text-zinc-900 font-mono mt-0.5 block">$48,250.00</span>
+        </div>
+
+        <div class="h-7 w-px bg-zinc-200 hidden sm:block"></div>
+
+        <div>
+          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block">Today</span>
+          <span id="strip-today-return" class="text-xs sm:text-sm font-semibold font-mono text-emerald-700 mt-0.5 block">+0.84% / +$401.90</span>
+        </div>
+
+        <div class="h-7 w-px bg-zinc-200 hidden sm:block"></div>
+
+        <div>
+          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block">YTD TWR</span>
+          <button onclick="switchTab('performance')" class="text-xs sm:text-sm font-semibold font-mono text-emerald-700 hover:underline mt-0.5 block text-left">
+            +11.42% <span class="text-zinc-500 font-normal">vs SPY +5.92%</span>
+          </button>
+        </div>
+
+        <div class="h-7 w-px bg-zinc-200 hidden md:block"></div>
+
+        <div class="hidden md:block">
+          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block">Active Holdings</span>
+          <span id="strip-holdings-count" class="text-sm font-semibold font-mono text-zinc-900 mt-0.5 block">6</span>
+        </div>
+      </div>
+
+      <!-- Status Pills ("2 Buy Zones Active", "1 Thesis At Risk", "2 CEO Noise Filtered") -->
+      <div id="strip-status-pills" class="flex flex-wrap items-center gap-2">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: DASHBOARD TAB (2x2 Signal-First Bento Grid)                   -->
+    <!-- ===================================================================== -->
+    <section id="view-dashboard" class="space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
+
+        <!-- CARD 1 (Top-Left): ALLOCATION VS. TARGET & DOUBLE-TRIGGER BUY ZONES -->
+        <article class="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col justify-between shadow-2xs">
+          <div>
+            <!-- Header + Quick Action Buttons -->
+            <div class="flex flex-wrap items-start justify-between gap-2.5 mb-4">
+              <div>
+                <h2 class="text-[15px] font-semibold text-zinc-900 tracking-tight">Allocation vs. Target &amp; Buy Zones</h2>
+                <p class="text-xs text-zinc-500 mt-0.5">Click any row for Reverse DCF &amp; Dossier · Buy Zone = Underweight + ≤ Target P/E</p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span id="target-total-badge" class="hidden text-[11px] font-mono font-semibold px-2 py-1 rounded-md tabular-nums"></span>
+
+                <button
+                  onclick="openDeployCashDrawer()"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-white transition-colors"
+                >
+                  Deploy Cash
+                </button>
+                <button
+                  onclick="openSoftRebalanceDrawer()"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700 transition-colors"
+                >
+                  Soft Rebalance
+                </button>
+                <button
+                  id="edit-targets-btn"
+                  onclick="toggleEditTargets()"
+                  class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 transition-colors"
+                >
+                  <span id="edit-targets-label">Edit Targets</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Segmented Horizontal Bar -->
+            <div class="mb-4">
+              <div id="allocation-bar" class="h-2.5 w-full rounded-full overflow-hidden flex gap-0.5 bg-zinc-100 p-0.5 border border-zinc-200/60">
+                <!-- Segments rendered dynamically -->
+              </div>
+              <div id="allocation-bar-legend" class="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-[11px] text-zinc-500 tabular-nums">
+                <!-- Legend rendered dynamically -->
+              </div>
+            </div>
+
+            <!-- Allocation & Buy Zone Table -->
+            <div class="overflow-x-auto -mx-5 px-5">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-zinc-200 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    <th class="pb-2.5 pr-2">Holding</th>
+                    <th class="pb-2.5 px-1.5 text-right">Actual / Target</th>
+                    <th class="pb-2.5 px-1.5 text-right">Drift</th>
+                    <th class="pb-2.5 px-1.5 text-right">Fwd P/E</th>
+                    <th class="pb-2.5 pl-2 text-right">Signal</th>
+                  </tr>
+                </thead>
+                <tbody id="allocation-table-body" class="divide-y divide-zinc-100 text-sm">
+                  <!-- Rows rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Footer -->
+          <div class="mt-4 pt-3 border-t border-zinc-100 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+            <span>Rows open Reverse DCF &amp; Holding Dossier</span>
+            <button onclick="openAddPositionModal()" class="text-zinc-700 hover:text-zinc-950 font-semibold">+ Add Position</button>
+          </div>
+        </article>
+
+        <!-- CARD 2 (Top-Right): HIDDEN CONCENTRATION & OVERLAP CHECK -->
+        <article class="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col justify-between shadow-2xs">
+          <div>
+            <!-- Header + Sub-tabs -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+              <div>
+                <h2 class="text-[15px] font-semibold text-zinc-900 tracking-tight">Hidden Concentration &amp; Overlap Check</h2>
+                <p class="text-xs text-zinc-500 mt-0.5">Look-through portfolio exposure across sectors, geography &amp; macro drivers</p>
+              </div>
+
+              <!-- Sub-Tabs -->
+              <div class="inline-flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70 self-start sm:self-auto">
+                <button id="conc-tab-sector" onclick="setConcentrationTab('sector')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all">By Sector</button>
+                <button id="conc-tab-geo" onclick="setConcentrationTab('geo')" class="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all">Revenue Geography</button>
+                <button id="conc-tab-macro" onclick="setConcentrationTab('macro')" class="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all">Shared Macro Drivers</button>
+              </div>
+            </div>
+
+            <!-- Dynamic Horizontal Progress Bars for Active Sub-Tab -->
+            <div id="concentration-bars-container" class="space-y-3.5 my-2">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Persistent 57.0% Enterprise IT & Digital Ad Overlap Alert Box -->
+            <div id="concentration-overlap-alert" class="mt-4 p-3 rounded-xl bg-amber-50/80 border border-amber-200/80 flex items-start gap-2.5 text-xs text-amber-950">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-400">
+            <span>Look-through weighted by current market value</span>
+            <span class="font-mono text-zinc-500 tabular-nums">100.0% Mapped</span>
+          </div>
+        </article>
+
+        <!-- CARD 3 (Bottom-Left): EARNINGS & POST-EARNINGS THESIS CHECK -->
+        <article class="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col justify-between shadow-2xs">
+          <div>
+            <!-- Header + Sub-tabs -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+              <div>
+                <h2 class="text-[15px] font-semibold text-zinc-900 tracking-tight">Earnings &amp; Post-Earnings Thesis Check</h2>
+                <p id="earnings-card-subtitle" class="text-xs text-zinc-500 mt-0.5">Reporting countdowns, consensus EPS &amp; 3-day reminder bells</p>
+              </div>
+
+              <div class="inline-flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70 self-start sm:self-auto">
+                <button id="earnings-mode-upcoming" onclick="setEarningsCardMode('upcoming')" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all">Upcoming (Next 30d)</button>
+                <button id="earnings-mode-checks" onclick="setEarningsCardMode('checks')" class="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all">Recent Thesis Checks</button>
+              </div>
+            </div>
+
+            <!-- Dynamic Content -->
+            <div id="earnings-card-content" class="divide-y divide-zinc-100">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-zinc-100 flex items-center justify-between text-[11px] text-zinc-400">
+            <span id="earnings-footer-hint">Bell toggles sync with 3-Day Earnings Reminders</span>
+            <button onclick="switchTab('alerts')" class="text-zinc-700 hover:text-zinc-950 font-medium">Configure Alerts →</button>
+          </div>
+        </article>
+
+        <!-- CARD 4 (Bottom-Right): MY HOLDINGS NEWS (CEO DRAMA / NOISE DETECTOR) + OPPORTUNITIES SPOTLIGHT -->
+        <article class="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col justify-between shadow-2xs">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-[15px] font-semibold text-zinc-900 tracking-tight">My Holdings News · Noise vs. Signal</h2>
+                <p class="text-xs text-zinc-500 mt-0.5">Separates true moat/cash-flow catalysts from short-term CEO &amp; media drama</p>
+              </div>
+              <span id="news-showing-count" class="text-[11px] font-mono text-zinc-400 tabular-nums">4 updates</span>
+            </div>
+
+            <!-- Category + Ticker Filter Pills -->
+            <div id="news-filter-pills" class="flex items-center gap-1.5 flex-wrap mb-3">
+              <!-- Rendered dynamically -->
+            </div>
+
+            <!-- News Feed List -->
+            <div id="holdings-news-list" class="divide-y divide-zinc-100">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Bottom Opportunities Spotlight Banner (ACN & CPRT) -->
+          <div id="dashboard-opp-spotlight-banner" class="mt-4 pt-3 border-t border-zinc-100">
+            <!-- Rendered dynamically -->
+          </div>
+        </article>
+
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: PERFORMANCE & DECISION JOURNAL TAB                            -->
+    <!-- ===================================================================== -->
+    <section id="view-performance" class="hidden space-y-5">
+      
+      <!-- Interactive SVG Portfolio Evolution Card -->
+      <div class="bg-white rounded-xl border border-zinc-200 p-5 sm:p-6 shadow-2xs space-y-4">
+        
+        <!-- Top Row: Title + View Mode Toggle + Timeframe Pills -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <h1 class="text-lg sm:text-xl font-semibold tracking-tight text-zinc-900">Portfolio Evolution &amp; Benchmark Comparison</h1>
+              <!-- TWR vs MWR Badge -->
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 tabular-nums">
+                <span>TWR +11.42%</span>
+                <span class="text-emerald-300">|</span>
+                <span>MWR +12.85% (+1.43% Timing Alpha from Buy Zones)</span>
+              </span>
+            </div>
+            <p id="perf-chart-subtitle" class="text-xs sm:text-sm text-zinc-500 mt-1">
+              Time-Weighted Return (TWR) isolates investment skill from cash deposits against S&amp;P 500 (SPY) and Nasdaq-100 (QQQ).
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 self-start lg:self-center">
+            <!-- View Mode Toggle: Dollar View ($) vs Benchmark View (%) -->
+            <div class="inline-flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70">
+              <button
+                id="perf-mode-benchmark"
+                onclick="setPerfViewMode('benchmark')"
+                class="px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all"
+              >
+                Benchmark View (%)
+              </button>
+              <button
+                id="perf-mode-dollar"
+                onclick="setPerfViewMode('dollar')"
+                class="px-3 py-1.5 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all"
+              >
+                Dollar View ($)
+              </button>
+            </div>
+
+            <!-- Timeframe Pills: 1M, 6M, YTD, 1Y, ALL -->
+            <div id="perf-timeframe-pills" class="inline-flex items-center bg-zinc-100 p-0.5 rounded-lg border border-zinc-200/70">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Dynamic Metric Summary Cards + Benchmark Toggles -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-zinc-100">
+          <div id="perf-stats-row" class="flex flex-wrap items-center gap-4 sm:gap-6 tabular-nums">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Benchmark Line Checkboxes (Visible in Benchmark View) -->
+          <div id="perf-benchmark-toggles" class="flex flex-wrap items-center gap-4 text-xs">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                id="toggle-spy-checkbox"
+                checked
+                onchange="toggleBenchmarkSeries('spy', this.checked)"
+                class="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+              />
+              <span class="inline-flex items-center gap-1.5 font-medium text-zinc-700">
+                <span class="w-3 h-0.5 bg-sky-600 inline-block"></span>
+                S&amp;P 500 (SPY)
+              </span>
+            </label>
+
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                id="toggle-qqq-checkbox"
+                checked
+                onchange="toggleBenchmarkSeries('qqq', this.checked)"
+                class="rounded border-zinc-300 text-zinc-900 focus:ring-zinc-900"
+              />
+              <span class="inline-flex items-center gap-1.5 font-medium text-zinc-700">
+                <span class="w-3 h-0.5 bg-violet-600 inline-block"></span>
+                Nasdaq-100 (QQQ)
+              </span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Interactive SVG Chart Container -->
+        <div class="relative w-full rounded-xl border border-zinc-200/90 bg-[#FAFAFA] p-3 sm:p-4 select-none">
+          <svg
+            id="performance-svg"
+            viewBox="0 0 920 310"
+            class="w-full h-64 sm:h-72 overflow-visible cursor-crosshair"
+            onmousemove="handleChartHover(event)"
+            ontouchmove="handleChartHover(event)"
+            onmouseleave="hideChartTooltip()"
+          >
+            <!-- Chart gridlines, area, paths, and crosshair rendered dynamically -->
+          </svg>
+
+          <!-- Floating Crosshair Tooltip -->
+          <div
+            id="chart-tooltip"
+            class="hidden pointer-events-none absolute top-3 left-4 z-10 bg-white/95 backdrop-blur border border-zinc-200 rounded-xl px-3.5 py-2.5 shadow-md text-xs tabular-nums min-w-[210px]"
+          >
+            <!-- Populated on hover -->
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Decision Journal & 6-Month Post-Mortem Scorecards -->
+      <div class="bg-white rounded-xl border border-zinc-200 p-5 sm:p-6 shadow-2xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base sm:text-lg font-semibold text-zinc-900 tracking-tight">Decision Journal &amp; 6-Month Post-Mortem Scorecards</h2>
+            <p class="text-xs text-zinc-500 mt-0.5">Every buy, cash deployment, or Risk Radar override benchmarked 6–12 months later against SPY &amp; QQQ.</p>
+          </div>
+          <button
+            onclick="toggleNewDecisionForm()"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition-colors"
+          >
+            <span>+ Log Decision</span>
+          </button>
+        </div>
+
+        <!-- Inline "+ Log Decision" Form (Hidden by default) -->
+        <form id="new-decision-form" onsubmit="handleLogDecisionSubmit(event)" class="hidden p-4 rounded-xl bg-[#FAFAFA] border border-zinc-200 space-y-3 animate-pop-in">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-zinc-700">Log New Portfolio Decision</span>
+            <button type="button" onclick="toggleNewDecisionForm()" class="text-xs text-zinc-400 hover:text-zinc-700">Cancel</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-[11px] font-medium text-zinc-600 mb-1">Ticker</label>
+              <input id="dec-ticker" type="text" required maxlength="8" placeholder="e.g. BRK.B" class="w-full px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-mono font-semibold uppercase focus:outline-none focus:border-zinc-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-zinc-600 mb-1">Action Type</label>
+              <select id="dec-type" class="w-full px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-800 focus:outline-none focus:border-zinc-900">
+                <option value="Buy Zone Deployment">Buy Zone Deployment</option>
+                <option value="Target Rebalance">Target Rebalance</option>
+                <option value="Risk Radar Override">Risk Radar Override</option>
+                <option value="New Position">New Position</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-zinc-600 mb-1">Stock Price ($)</label>
+              <input id="dec-price" type="number" step="0.01" required placeholder="452.10" class="w-full px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-mono tabular-nums focus:outline-none focus:border-zinc-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-zinc-600 mb-1">Fwd P/E at Entry</label>
+              <input id="dec-pe" type="number" step="0.1" required placeholder="18.4" class="w-full px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-mono tabular-nums focus:outline-none focus:border-zinc-900" />
+            </div>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-3">
+            <input id="dec-rationale" type="text" required placeholder="1-sentence thesis or rationale (e.g., Added at 18.4x Fwd P/E while 3% underweight target)..." class="flex-1 px-3 py-2 rounded-lg border border-zinc-200 bg-white text-xs focus:outline-none focus:border-zinc-900" />
+            <button type="submit" class="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold shrink-0">Save to Journal</button>
+          </div>
+        </form>
+
+        <!-- Decision Cards Grid -->
+        <div id="decision-journal-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 3: RISK RADAR TAB (Scoped Exclusively to Active Holdings)        -->
+    <!-- ===================================================================== -->
+    <section id="view-risk-radar" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-zinc-200 p-5 sm:p-6 shadow-2xs">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="max-w-2xl">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 text-zinc-700 mb-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+              <span>Active Holdings Early-Warning System</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">Portfolio Risk Radar</h1>
+            <p class="text-xs sm:text-sm text-zinc-500 mt-1 leading-relaxed">
+              Scoped exclusively to your active holdings — auditing competitive moat erosion, debt stress, and capital allocation stagnation against your personal exit rules.
+            </p>
+          </div>
+
+          <div id="risk-filter-pills" class="flex flex-wrap items-center gap-1.5 self-start lg:self-end">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <div id="risk-radar-cards-list" class="space-y-4">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 4: OPPORTUNITIES TAB ("Quality at a Good Price" + Reverse DCF)   -->
+    <!-- ===================================================================== -->
+    <section id="view-opportunities" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-zinc-200 p-5 sm:p-6 shadow-2xs">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div class="max-w-2xl">
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 text-zinc-700 mb-2">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span>Quantitative Quality + Reverse DCF Expectations Screen</span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">Quality at a Good Price</h1>
+            <p class="text-xs sm:text-sm text-zinc-500 mt-1.5 leading-relaxed">
+              Compounders with <strong class="font-medium text-zinc-700">&gt;18% ROIC</strong> where current valuation prices in significantly lower 5-year FCF growth than historical compounding.
+            </p>
+          </div>
+
+          <div id="opp-filter-pills" class="flex flex-wrap items-center gap-1.5 self-start lg:self-end">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <div id="opportunities-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 5: ALERTS TAB & LIVE EMAIL DIGEST PREVIEW                        -->
+    <!-- ===================================================================== -->
+    <section id="view-alerts" class="hidden space-y-5">
+      <div class="bg-white rounded-xl border border-zinc-200 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">Automated Signal Alerts &amp; Email Digest</h1>
+          <p class="text-xs sm:text-sm text-zinc-500 mt-1">
+            Rules-based triggers combining Buy Zones, Risk Radar warnings, and CEO Noise filtering — zero intraday noise.
+          </p>
+        </div>
+        <button
+          onclick="sendTestDigestToast()"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs sm:text-[13px] font-semibold transition-colors shadow-2xs shrink-0"
+        >
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="22" y1="2" x2="11" y2="13" />
+            <polygon points="22 2 15 22 11 13 2 9 22 2" />
+          </svg>
+          <span>Send Test Digest</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Left 5 Cols: 5 Alert Rule Switches -->
+        <div class="lg:col-span-5 bg-white rounded-xl border border-zinc-200 p-5 space-y-3.5 shadow-2xs">
+          <div class="flex items-center justify-between">
+            <h2 class="text-[15px] font-semibold text-zinc-900">Signal Trigger Rules</h2>
+            <span id="alerts-active-count-label" class="text-xs font-mono text-zinc-500 tabular-nums">5 of 5 active</span>
+          </div>
+
+          <div id="alert-rules-list" class="space-y-2.5">
+            <!-- Rendered dynamically -->
+          </div>
+
+          <div class="pt-3 border-t border-zinc-100 flex items-center justify-between text-xs text-zinc-500">
+            <span>Delivery inbox</span>
+            <span class="font-mono font-medium text-zinc-800">investor@signalfolio.app</span>
+          </div>
+        </div>
+
+        <!-- Right 7 Cols: Live HTML Email Digest Preview -->
+        <div class="lg:col-span-7 bg-white rounded-xl border border-zinc-200 p-5 space-y-3 shadow-2xs">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-[15px] font-semibold text-zinc-900">Live HTML Email Digest Preview</h2>
+              <p class="text-xs text-zinc-500 mt-0.5">Updates in real time as you toggle rules or deploy cash</p>
+            </div>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <span>Live Sync</span>
+            </span>
+          </div>
+
+          <div id="email-digest-preview" class="rounded-xl border border-zinc-200 bg-[#FAFAFA] p-4 sm:p-5 text-xs space-y-3.5">
+            <!-- Rendered dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================================================================= -->
+  <!-- INTERACTIVE SLIDE-OVER DRAWER (DCA Router, Soft Rebalance, Dossier, etc)-->
+  <!-- ======================================================================= -->
+  <div id="drawer-backdrop" class="hidden fixed inset-0 z-40 bg-zinc-900/30 backdrop-blur-[1px] animate-fade-in" onclick="closeDrawer()"></div>
+  <aside
+    id="slide-over-drawer"
+    aria-hidden="true"
+    class="hidden fixed inset-y-0 right-0 z-50 w-full max-w-xl bg-white border-l border-zinc-200 shadow-2xl flex flex-col animate-slide-right"
+  >
+    <div class="px-6 py-4 border-b border-zinc-200 flex items-center justify-between bg-white">
+      <div id="drawer-header-content"></div>
+      <button
+        onclick="closeDrawer()"
+        aria-label="Close drawer"
+        class="p-2 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors"
+      >
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+
+    <div id="drawer-body" class="flex-1 overflow-y-auto px-6 py-5 space-y-5"></div>
+
+    <div id="drawer-footer" class="px-6 py-4 border-t border-zinc-200 bg-zinc-50/70"></div>
+  </aside>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL: + ADD POSITION TO PORTFOLIO                                      -->
+  <!-- ======================================================================= -->
+  <div id="add-modal-backdrop" class="hidden fixed inset-0 z-40 bg-zinc-900/35 backdrop-blur-[1px] flex items-center justify-center p-4 animate-fade-in" onclick="closeAddPositionModal(event)">
+    <div class="bg-white rounded-2xl border border-zinc-200 shadow-xl w-full max-w-md overflow-hidden animate-pop-in" onclick="event.stopPropagation()">
+      <div class="px-6 py-4 border-b border-zinc-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-semibold text-zinc-900">Add Portfolio Position</h3>
+          <p class="text-xs text-zinc-500 mt-0.5">Syncs automatically to Allocation, Concentration &amp; Risk Radar.</p>
+        </div>
+        <button onclick="closeAddPositionModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="add-position-form" onsubmit="handleAddPositionSubmit(event)" class="p-6 space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-ticker" class="block text-xs font-medium text-zinc-700 mb-1">Ticker Symbol</label>
+            <input id="input-ticker" type="text" required maxlength="8" placeholder="e.g. ACN" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm uppercase font-mono font-semibold focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div>
+            <label for="input-target" class="block text-xs font-medium text-zinc-700 mb-1">Target Weight (%)</label>
+            <input id="input-target" type="number" required min="1" max="100" step="0.5" placeholder="e.g. 10" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono tabular-nums focus:outline-none focus:border-zinc-900" />
+          </div>
+        </div>
+
+        <div>
+          <label for="input-name" class="block text-xs font-medium text-zinc-700 mb-1">Company Name</label>
+          <input id="input-name" type="text" required placeholder="e.g. Accenture plc" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm focus:outline-none focus:border-zinc-900" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="input-value" class="block text-xs font-medium text-zinc-700 mb-1">Position Value ($)</label>
+            <input id="input-value" type="number" required min="50" step="0.01" placeholder="4500.00" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono tabular-nums focus:outline-none focus:border-zinc-900" />
+          </div>
+          <div>
+            <label for="input-buy-zone" class="block text-xs font-medium text-zinc-700 mb-1">Target Max Fwd P/E</label>
+            <input id="input-buy-zone" type="number" required min="1" max="150" step="0.1" value="22.0" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono tabular-nums focus:outline-none focus:border-zinc-900" />
+          </div>
+        </div>
+
+        <div id="add-form-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeAddPositionModal()" class="px-3.5 py-2 rounded-lg border border-zinc-200 text-xs font-medium text-zinc-700 hover:bg-zinc-50">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold">Add Position</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="pointer-events-none fixed bottom-5 right-5 z-50 flex flex-col gap-2 items-end"></div>
+
+  <!-- ======================================================================= -->
+  <!-- JAVASCRIPT APPLICATION STATE & INTERACTIVE CONTROLLERS                  -->
+  <!-- ======================================================================= -->
+  <script>
+    // Muted, institutional color palette for the segmented bar
+    const SEGMENT_COLORS = [
+      '#18181B', // zinc-900
+      '#52525B', // zinc-600
+      '#059669', // emerald-600
+      '#0284C7', // sky-600
+      '#D97706', // amber-600
+      '#E11D48', // rose-600
+      '#4F46E5', // indigo-600
+      '#7C3AED'  // violet-600
+    ];
+
+    // Centralized Application State
+    const state = {
+      activeTab: 'dashboard', // 'dashboard' | 'performance' | 'risk-radar' | 'opportunities' | 'alerts'
+      isEditingTargets: false,
+      concentrationTab: 'sector', // 'sector' | 'geo' | 'macro'
+      earningsCardMode: 'upcoming', // 'upcoming' | 'checks'
+      selectedNewsFilter: 'All', // 'All' | 'Fundamental Signal' | 'Drama / Noise' | Ticker
+      selectedRiskFilter: 'All', // 'All' | 'ActionRequired' | 'Intact'
+      editingThesisTicker: null,
+      selectedOppFilter: 'All',
+
+      // Performance Tab State
+      perfViewMode: 'benchmark', // 'benchmark' | 'dollar'
+      perfTimeframe: 'YTD', // '1M' | '6M' | 'YTD' | '1Y' | 'ALL'
+      showSpy: true,
+      showQqq: true,
+      chartHoverPoints: [],
+
+      // Smart Cash & DCA Router State
+      dcaAmount: 600,
+      dcaStrategy: 'buy-zones', // 'buy-zones' | 'proportional'
+
+      // Tax-Aware Soft Rebalance State
+      softRebalanceMonthly: 600,
+
+      // Portfolio Summary Telemetry
+      dailyChangePct: 0.84,
+      dailyChangeUsd: 401.90,
+      netInvestedCapital: 41500.00,
+
+      // 6 Active Holdings totaling exactly $48,250.00
+      holdings: [
+        {
+          ticker: 'MSFT',
+          name: 'Microsoft Corp.',
+          sharePrice: 428.50,
+          sectorGroup: 'Technology',
+          sectorDetail: 'Enterprise Software & Cloud',
+          value: 11821.25, // 24.5%
+          targetPct: 20.0,
+          fwdPe: 30.8,
+          targetPe: 28.0,
+          roic: '31.2%',
+          fcfYield: '3.1%',
+          impliedFcfGrowth: 13.8,
+          historicalFcfCagr: 16.4,
+          geoMix: { na: 51, eu: 25, apac: 24 },
+          macroExposures: { enterpriseItAds: 100, consumerSpend: 0, ratesFinancials: 0 },
+          riskStatus: 'intact',
+          riskPillLabel: 'Thesis Intact',
+          riskPillars: {
+            moat: {
+              status: 'healthy',
+              metric: 'Gross Margin: 69.8% (+110 bps 3Y)',
+              summary: 'Azure enterprise AI workloads and E5/Copilot seat retention reinforce deep switching costs across Fortune 500 IT estates.'
+            },
+            debt: {
+              status: 'healthy',
+              metric: 'Net Debt / FCF: Net Cash · Int. Cov: 44x',
+              summary: 'AAA-rated balance sheet with $75B+ cash reserves effortlessly self-funds AI data center capex.'
+            },
+            stagnation: {
+              status: 'healthy',
+              metric: '3Y ROIC: 29.5% → 31.2%',
+              summary: 'Cloud & commercial bookings growing +16% YoY; disciplined capital allocation between AI infrastructure and buybacks.'
+            }
+          },
+          whyIOwn: 'Mission-critical enterprise software and cloud infrastructure monopoly with unmatched pricing power and recurring cash flow.',
+          exitTrigger: 'Sell if Azure commercial cloud growth decelerates below 18% YoY for two consecutive quarters or operating margins compress >300 bps.',
+          exitBreached: false,
+          postEarnings: {
+            quarter: 'Q1 FY27 (Reported Oct 29)',
+            verdict: 'Thesis Intact',
+            verdictTone: 'healthy',
+            cashFlowAndRev: 'Revenue +16.1% YoY ($65.6B vs $64.5B est); Free Cash Flow $19.3B (+14% YoY) despite elevated GPU capex.',
+            marginAndMoat: 'Operating margin expanded +90 bps YoY to 46.6%; Azure growth accelerated to 33% in constant currency.',
+            guidanceFlags: 'Management guided Q2 capex slightly higher for data center buildouts, creating minor near-term gross margin drag.'
+          }
+        },
+        {
+          ticker: 'BRK.B',
+          name: 'Berkshire Hathaway',
+          sharePrice: 452.10,
+          sectorGroup: 'Financials',
+          sectorDetail: 'Insurance, Rail & Energy',
+          value: 7237.50, // 15.0%
+          targetPct: 18.0,
+          fwdPe: 18.4,
+          targetPe: 20.0,
+          roic: '14.8%',
+          fcfYield: '5.4%',
+          impliedFcfGrowth: 7.2,
+          historicalFcfCagr: 12.6,
+          geoMix: { na: 84, eu: 8, apac: 8 },
+          macroExposures: { enterpriseItAds: 100.0, consumerSpend: 0, ratesFinancials: 0 },
+          riskStatus: 'intact',
+          riskPillLabel: 'Thesis Intact',
+          riskPillars: {
+            moat: {
+              status: 'healthy',
+              metric: 'Combined Ratio: 88.4% (Best-in-Class)',
+              summary: 'GEICO underwriting turnaround and dominant reinsurance float provide permanent low-cost capital advantages.'
+            },
+            debt: {
+              status: 'healthy',
+              metric: 'Parent Cash: $325B · Int. Cov: 19x',
+              summary: 'Subsidiary debt is non-recourse to parent; record Treasury bill holdings generate >$14B in annual risk-free interest.'
+            },
+            stagnation: {
+              status: 'healthy',
+              metric: 'Operating Earnings: +12% YoY',
+              summary: 'Steady intrinsic value compounding via wholly owned operating subsidiaries and opportunistic share repurchases.'
+            }
+          },
+          whyIOwn: 'Anti-fragile compounder with $325B in cash liquidity that gains relative strength during market drawdowns and credit crunches.',
+          exitTrigger: 'Re-evaluate if valuation exceeds 23x operating earnings without deploying excess cash or if insurance underwriting losses persist.',
+          exitBreached: false,
+          postEarnings: {
+            quarter: 'Q3 FY26 (Reported Nov 02)',
+            verdict: 'Thesis Intact',
+            verdictTone: 'healthy',
+            cashFlowAndRev: 'Operating earnings rose 12% YoY; operating cash flow topped $34B YTD across insurance, BNSF, and energy.',
+            marginAndMoat: 'GEICO underwriting profit more than doubled on lower claims frequency and disciplined policy pricing.',
+            guidanceFlags: 'Zero share buybacks executed in Q3 as management patiently awaits wider equity market discounts.'
+          }
+        },
+        {
+          ticker: 'GOOGL',
+          name: 'Alphabet Inc.',
+          sharePrice: 171.80,
+          sectorGroup: 'Technology',
+          sectorDetail: 'Digital Search, Video & Cloud',
+          value: 6755.00, // 14.0%
+          targetPct: 17.0,
+          fwdPe: 18.2,
+          targetPe: 20.0,
+          roic: '28.9%',
+          fcfYield: '4.3%',
+          impliedFcfGrowth: 8.1,
+          historicalFcfCagr: 15.9,
+          geoMix: { na: 48, eu: 29, apac: 23 },
+          macroExposures: { enterpriseItAds: 100, consumerSpend: 0, ratesFinancials: 0 },
+          riskStatus: 'monitor',
+          riskPillLabel: 'Monitor',
+          riskPillars: {
+            moat: {
+              status: 'monitor',
+              metric: 'Gross Margin: 58.2% · AI Search Shift',
+              summary: 'Flagged: Generative AI search rivals (OpenAI, Perplexity) are testing commercial query share, though YouTube & Cloud remain strong.'
+            },
+            debt: {
+              status: 'healthy',
+              metric: 'Net Cash: $81B · Int. Cov: 92x',
+              summary: 'Virtually unlevered balance sheet with $70B+ annual operating cash flow supporting aggressive buybacks and dividend growth.'
+            },
+            stagnation: {
+              status: 'healthy',
+              metric: '3Y ROIC: 25.4% → 28.9%',
+              summary: 'Google Cloud operating margins crossed 17% and Waymo autonomous rides scaled to 150k+/week, diversifying beyond Search.'
+            }
+          },
+          whyIOwn: 'Trading at a trough 18.2x forward earnings despite owning dominant global distribution in Search, YouTube, Android, and a scaling Cloud profit engine.',
+          exitTrigger: 'Sell if Core Search paid click growth turns negative YoY for two quarters or DOJ remedies force default distribution bans without cost savings.',
+          exitBreached: false,
+          postEarnings: {
+            quarter: 'Q3 FY26 (Reported Oct 29)',
+            verdict: 'Monitor AI Query Share',
+            verdictTone: 'monitor',
+            cashFlowAndRev: 'Revenue +15% YoY ($88.3B vs $86.4B est); Cloud revenue surged +35% YoY with record $1.9B operating profit.',
+            marginAndMoat: 'Search & Other grew +12% YoY with AI Overviews monetizing at parity, though DOJ antitrust remedy uncertainty lingers.',
+            guidanceFlags: 'Higher depreciation from technical infrastructure investments expected to modestly pressure Q4 operating margin expansion.'
+          }
+        },
+        {
+          ticker: 'V',
+          name: 'Visa Inc.',
+          sharePrice: 304.20,
+          sectorGroup: 'Financials',
+          sectorDetail: 'Global Payments Network',
+          value: 8202.50, // 17.0%
+          targetPct: 17.0,
+          fwdPe: 26.5,
+          targetPe: 25.0,
+          roic: '36.5%',
+          fcfYield: '3.8%',
+          impliedFcfGrowth: 11.4,
+          historicalFcfCagr: 13.7,
+          geoMix: { na: 45, eu: 25, apac: 30 },
+          macroExposures: { enterpriseItAds: 20.588, consumerSpend: 79.412, ratesFinancials: 0 },
+          riskStatus: 'intact',
+          riskPillLabel: 'Thesis Intact',
+          riskPillars: {
+            moat: {
+              status: 'healthy',
+              metric: 'Operating Margin: 66.8% (Stable)',
+              summary: 'Global four-party payment network connects 4.5B+ credentials and 130M+ merchants with unmatched fraud & tokenization rails.'
+            },
+            debt: {
+              status: 'healthy',
+              metric: 'Net Debt / FCF: 0.3x · Int. Cov: 38x',
+              summary: 'Minimal leverage and near-100% free cash flow conversion fund consistent dividend hikes and share count reduction.'
+            },
+            stagnation: {
+              status: 'healthy',
+              metric: '3Y ROIC: 33.8% → 36.5%',
+              summary: 'Value-Added Services (cybersecurity, advisory, open banking) and Visa Direct B2B flows growing +20% YoY.'
+            }
+          },
+          whyIOwn: 'Inflation-protected global commerce tollbooth with >65% operating margins and decades-long secular runway in B2B and cross-border flows.',
+          exitTrigger: 'Sell if cross-border volume growth stalls below 4% ex-FX or regulatory fee caps materially compress net revenue yields.',
+          exitBreached: false,
+          postEarnings: {
+            quarter: 'Q4 FY26 (Reported Oct 29)',
+            verdict: 'Thesis Intact',
+            verdictTone: 'healthy',
+            cashFlowAndRev: 'Net revenue +12% YoY; full-year Free Cash Flow reached $18.7B with 98% net income conversion.',
+            marginAndMoat: 'Cross-border volume excluding intra-Europe climbed +13% YoY; Value-Added Services revenue rose +22%.',
+            guidanceFlags: 'Client incentives guided to grow slightly faster than gross revenue in FY27 as major bank renewals cycle through.'
+          }
+        },
+        {
+          ticker: 'COST',
+          name: 'Costco Wholesale',
+          sharePrice: 912.00,
+          sectorGroup: 'Consumer',
+          sectorDetail: 'Membership Warehouse Retail',
+          value: 8685.00, // 18.0%
+          targetPct: 17.0,
+          fwdPe: 46.2,
+          targetPe: 38.0,
+          roic: '29.4%',
+          fcfYield: '2.2%',
+          impliedFcfGrowth: 15.6,
+          historicalFcfCagr: 12.1,
+          geoMix: { na: 73, eu: 12, apac: 15 },
+          macroExposures: { enterpriseItAds: 0, consumerSpend: 100, ratesFinancials: 0 },
+          riskStatus: 'intact',
+          riskPillLabel: 'Thesis Intact',
+          riskPillars: {
+            moat: {
+              status: 'healthy',
+              metric: 'Renewal Rate: 93.0% U.S. / 90.5% Global',
+              summary: 'Scale purchasing power across ~4,000 SKUs and Kirkland Signature private label drive unmatched customer loyalty.'
+            },
+            debt: {
+              status: 'healthy',
+              metric: 'Net Cash: $4.1B · Int. Cov: 62x',
+              summary: 'Negative working capital cycle means suppliers effectively finance inventory growth across new warehouse openings.'
+            },
+            stagnation: {
+              status: 'healthy',
+              metric: '3Y ROIC: 26.1% → 29.4%',
+              summary: '25–30 net new global warehouses annually plus e-commerce logistics gains sustain high-single-digit top-line compounding.'
+            }
+          },
+          whyIOwn: 'Best-in-class retail flywheel where membership fees generate the majority of operating profit and traffic compounds regardless of macro cycles.',
+          exitTrigger: 'Trim if weight exceeds 21% at >50x P/E; exit fundamentally only if North American membership renewal drops below 89%.',
+          exitBreached: false,
+          postEarnings: {
+            quarter: 'Q4 FY26 (Reported Sep 26)',
+            verdict: 'Thesis Intact',
+            verdictTone: 'healthy',
+            cashFlowAndRev: 'Comparable sales +5.4% ex-gas/FX; membership fee income reached $4.8B ahead of Sept fee hike flow-through.',
+            marginAndMoat: 'E-commerce comps jumped +18.9% YoY; Executive members now represent 73% of total company sales.',
+            guidanceFlags: 'No red flags; full earnings accretion from the $5/$10 membership fee increase will build gradually through H2 FY27.'
+          }
+        },
+        {
+          ticker: 'NKE',
+          name: 'Nike, Inc.',
+          sharePrice: 76.40,
+          sectorGroup: 'Consumer',
+          sectorDetail: 'Athletic Footwear & Apparel',
+          value: 5548.75, // 11.5%
+          targetPct: 11.0,
+          fwdPe: 22.8,
+          targetPe: 19.0,
+          roic: '19.1%',
+          fcfYield: '4.1%',
+          impliedFcfGrowth: 8.9,
+          historicalFcfCagr: 5.2,
+          geoMix: { na: 45, eu: 28, apac: 27 },
+          macroExposures: { enterpriseItAds: 0, consumerSpend: 100, ratesFinancials: 0 },
+          riskStatus: 'at-risk',
+          riskPillLabel: 'Thesis At Risk',
+          riskPillars: {
+            moat: {
+              status: 'at-risk',
+              metric: 'Gross Margin: 43.6% (-240 bps 3Y)',
+              summary: 'Flagged: Heavy promotional markdowns and lost specialty running shelf space to On Running, Hoka, and Adidas.'
+            },
+            debt: {
+              status: 'healthy',
+              metric: 'Net Debt / FCF: 0.4x · Int. Cov: 24x',
+              summary: 'Balance sheet remains solid with $10.3B cash & short-term investments, cushioning turnaround restructuring costs.'
+            },
+            stagnation: {
+              status: 'at-risk',
+              metric: '3Y ROIC: 31.4% → 19.1%',
+              summary: 'Flagged: Over-reliance on retro lifestyle franchises (Dunk/AF1) stalled product innovation; North America & China revenue down.'
+            }
+          },
+          whyIOwn: 'Global brand heritage and scale marketing budget capable of re-accelerating performance footwear under new CEO leadership.',
+          exitTrigger: 'Sell if gross margin drops below 44% or wholesale market share continues shrinking for 2+ quarters.',
+          exitBreached: true,
+          postEarnings: {
+            quarter: 'Q1 FY27 (Reported Oct 01)',
+            verdict: 'Thesis At Risk',
+            verdictTone: 'at-risk',
+            cashFlowAndRev: 'Revenue declined -10% YoY ($11.6B); NIKE Direct fell -13% on steep digital traffic declines in North America & Greater China.',
+            marginAndMoat: 'Gross margin contracted to 43.6% due to elevated promotional discounting and wholesale partner inventory clearance.',
+            guidanceFlags: 'Management withdrew full-year guidance and warned Q2 revenue will drop 8–10% with further margin compression.'
+          }
+        }
+      ],
+
+      // Upcoming Earnings (Next 30 Days)
+      upcomingEarnings: [
+        { id: 'earn-msft', month: 'DEC', day: '02', ticker: 'MSFT', company: 'Microsoft Corp.', quarter: 'Q2 FY27', consensusEps: '$3.18', daysAway: 6, notify: true },
+        { id: 'earn-v', month: 'DEC', day: '09', ticker: 'V', company: 'Visa Inc.', quarter: 'Q1 FY27', consensusEps: '$2.66', daysAway: 13, notify: true },
+        { id: 'earn-googl', month: 'DEC', day: '16', ticker: 'GOOGL', company: 'Alphabet Inc.', quarter: 'Q4 FY26', consensusEps: '$2.12', daysAway: 20, notify: false },
+        { id: 'earn-cost', month: 'DEC', day: '19', ticker: 'COST', company: 'Costco Wholesale', quarter: 'Q1 FY27', consensusEps: '$3.81', daysAway: 23, notify: true },
+        { id: 'earn-nke', month: 'DEC', day: '20', ticker: 'NKE', company: 'Nike, Inc.', quarter: 'Q2 FY27', consensusEps: '$0.64', daysAway: 24, notify: true }
+      ],
+
+      // Holdings News with "CEO Drama / Noise vs. Fundamentals" Detector
+      newsItems: [
+        {
+          id: 'news-googl-drama',
+          ticker: 'GOOGL',
+          category: 'Drama / Noise',
+          badgeLabel: 'CEO Foot-in-Mouth',
+          badgeTone: 'violet',
+          headline: 'Stock dipped -3.4% following viral executive podcast quote on search ad load.',
+          realityCheck: 'Revenue guidance, Free Cash Flow, and ROIC: 0% changed.',
+          actionLinkText: 'View Buy Zone →',
+          source: 'Podcast Clip / X',
+          timeAgo: '1h ago'
+        },
+        {
+          id: 'news-cost-drama',
+          ticker: 'COST',
+          category: 'Drama / Noise',
+          badgeLabel: 'Viral Overreaction',
+          badgeTone: 'amber',
+          headline: 'Shares slipped -1.8% after viral social media rumor over food-court membership enforcement.',
+          realityCheck: 'U.S. renewal rate (93.0%) and warehouse comp traffic: 0% changed.',
+          actionLinkText: null,
+          source: 'Social Media / Blogs',
+          timeAgo: '3h ago'
+        },
+        {
+          id: 'news-nke-signal',
+          ticker: 'NKE',
+          category: 'Fundamental Signal',
+          badgeLabel: 'Material Signal',
+          badgeTone: 'rose',
+          headline: 'Specialty running retailers report On and Hoka gained 420 bps of shelf share from Nike in Q3.',
+          realityCheck: 'Directly impacts gross margin recovery & triggers Risk Radar Moat Erosion flag.',
+          actionLinkText: 'Review Risk Radar →',
+          source: 'Bloomberg',
+          timeAgo: '5h ago'
+        },
+        {
+          id: 'news-msft-signal',
+          ticker: 'MSFT',
+          category: 'Fundamental Signal',
+          badgeLabel: 'Material Signal',
+          badgeTone: 'sky',
+          headline: 'Azure AI enterprise backlog expands 34% YoY as new data center capacity comes online.',
+          realityCheck: 'Reinforces multi-year commercial cloud cash flow visibility.',
+          actionLinkText: null,
+          source: 'Reuters',
+          timeAgo: '8h ago'
+        },
+        {
+          id: 'news-brkb-signal',
+          ticker: 'BRK.B',
+          category: 'Fundamental Signal',
+          badgeLabel: 'Material Signal',
+          badgeTone: 'emerald',
+          headline: 'Berkshire trades at 18.4x Fwd P/E with $325B Treasury liquidity — entering your Buy Zone.',
+          realityCheck: 'Underweight by -3.0% and below 20.0x target Fwd P/E threshold.',
+          actionLinkText: 'View Buy Zone →',
+          source: 'WSJ',
+          timeAgo: '1d ago'
+        }
+      ],
+
+      // Performance Evolution Datasets (Nov 2026 Realistic Numbers)
+      performanceDatasets: {
+        '1M': {
+          labels: ['Oct 27', 'Nov 03', 'Nov 10', 'Nov 17', 'Nov 26'],
+          portfolioPct: [0.0, -0.45, -1.10, -2.20, -1.85],
+          spyPct:       [0.0, -1.20, -2.85, -4.40, -5.69],
+          qqqPct:       [0.0, -2.40, -5.15, -8.10, -10.00],
+          portfolioUsd: [49160, 48940, 48620, 48080, 48250],
+          investedUsd:  [41500, 41500, 41500, 41500, 41500],
+          summary: {
+            portPct: -1.85,
+            spyPct: -5.69,
+            qqqPct: -10.00,
+            twr: -1.85,
+            mwr: -1.42,
+            timingAlpha: '+0.43%'
+          }
+        },
+        '6M': {
+          labels: ['May 26', 'Jun 26', 'Jul 26', 'Aug 26', 'Sep 26', 'Oct 26', 'Nov 26'],
+          portfolioPct: [0.0, 1.40, 3.10, 2.50, 4.80, 5.95, 4.10],
+          spyPct:       [0.0, 1.10, 2.20, 0.40, 1.80, 2.45, -3.39],
+          qqqPct:       [0.0, 0.80, 1.50, -2.10, -1.40, -1.62, -11.46],
+          portfolioUsd: [43200, 44400, 45800, 46100, 47800, 49160, 48250],
+          investedUsd:  [38500, 39100, 39700, 40300, 40900, 41500, 41500],
+          summary: {
+            portPct: 4.10,
+            spyPct: -3.39,
+            qqqPct: -11.46,
+            twr: 4.10,
+            mwr: 5.18,
+            timingAlpha: '+1.08%'
+          }
+        },
+        'YTD': {
+          labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov 26'],
+          portfolioPct: [0.0, 1.85, 3.40, 2.90, 5.60, 7.15, 9.20, 8.65, 11.40, 13.45, 11.42],
+          spyPct:       [0.0, 1.60, 3.10, 2.20, 4.80, 6.10, 7.40, 5.60, 7.25, 12.30, 5.92],
+          qqqPct:       [0.0, 2.10, 3.90, 2.40, 5.90, 7.20, 8.10, 4.50, 5.80, 15.05, 3.55],
+          portfolioUsd: [37800, 39100, 40350, 40800, 42600, 43900, 45400, 45900, 47650, 49160, 48250],
+          investedUsd:  [35500, 36100, 36700, 37300, 37900, 38500, 39100, 39700, 40300, 40900, 41500],
+          summary: {
+            portPct: 11.42,
+            spyPct: 5.92,
+            qqqPct: 3.55,
+            twr: 11.42,
+            mwr: 12.85,
+            timingAlpha: '+1.43%'
+          }
+        },
+        '1Y': {
+          labels: ['Nov 25', 'Jan 26', 'Mar 26', 'May 26', 'Jul 26', 'Sep 26', 'Nov 26'],
+          portfolioPct: [0.0, 3.90, 7.45, 9.80, 13.50, 15.85, 15.80],
+          spyPct:       [0.0, 1.32, 4.46, 6.18, 8.80, 8.65, 7.32],
+          qqqPct:       [0.0, 1.01, 4.95, 6.97, 9.20, 6.85, 4.60],
+          portfolioUsd: [35900, 37800, 40350, 42600, 45400, 47650, 48250],
+          investedUsd:  [34300, 35500, 36700, 37900, 39100, 40300, 41500],
+          summary: {
+            portPct: 15.80,
+            spyPct: 7.32,
+            qqqPct: 4.60,
+            twr: 15.80,
+            mwr: 17.35,
+            timingAlpha: '+1.55%'
+          }
+        },
+        'ALL': {
+          labels: ['2024 Q2', '2024 Q4', '2025 Q2', '2025 Q4', '2026 Q2', 'Nov 26'],
+          portfolioPct: [0.0, 9.40, 16.20, 21.80, 29.40, 34.60],
+          spyPct:       [0.0, 7.80, 12.50, 15.60, 19.80, 21.40],
+          qqqPct:       [0.0, 9.10, 13.40, 16.90, 22.10, 18.90],
+          portfolioUsd: [25000, 29800, 34200, 37800, 43900, 48250],
+          investedUsd:  [25000, 28000, 31500, 35500, 38500, 41500],
+          summary: {
+            portPct: 34.60,
+            spyPct: 21.40,
+            qqqPct: 18.90,
+            twr: 34.60,
+            mwr: 37.10,
+            timingAlpha: '+2.50%'
+          }
+        }
+      },
+
+      // Decision Journal & 6-Month Post-Mortem Scorecards
+      decisionJournal: [
+        {
+          id: 'dec-1',
+          date: 'May 14, 2026',
+          ticker: 'BRK.B',
+          actionType: 'Buy Zone Deployment',
+          priceAtEntry: '$402.80',
+          fwdPeAtEntry: '17.1x',
+          rationale: 'Deployed $1,200 monthly cash into BRK.B after pullback pushed weight -3.2% below target at 17.1x Fwd P/E.',
+          postMortemLabel: '6M Post-Mortem: +12.2% vs SPY -2.9% (+15.1% Alpha)',
+          postMortemTone: 'emerald'
+        },
+        {
+          id: 'dec-2',
+          date: 'Apr 22, 2026',
+          ticker: 'GOOGL',
+          actionType: 'Buy Zone Deployment',
+          priceAtEntry: '$151.40',
+          fwdPeAtEntry: '16.8x',
+          rationale: 'Bought Google during antitrust headline dip when implied FCF growth dropped to 7.4% despite 28%+ ROIC.',
+          postMortemLabel: '6M Post-Mortem: +13.5% vs QQQ -9.8% (+23.3% Alpha)',
+          postMortemTone: 'emerald'
+        },
+        {
+          id: 'dec-3',
+          date: 'May 03, 2026',
+          ticker: 'NKE',
+          actionType: 'Risk Radar Override',
+          priceAtEntry: '$89.20',
+          fwdPeAtEntry: '24.5x',
+          rationale: 'Held position despite initial Risk Radar gross-margin compression warning, betting on Olympic marketing boost.',
+          postMortemLabel: '6M Post-Mortem: -14.3% vs SPY -2.9% (-11.4% Lag)',
+          postMortemTone: 'rose'
+        },
+        {
+          id: 'dec-4',
+          date: 'Nov 12, 2025',
+          ticker: 'MSFT',
+          actionType: 'Target Rebalance',
+          priceAtEntry: '$374.00',
+          fwdPeAtEntry: '27.6x',
+          rationale: 'Raised MSFT target weight to 20% and deployed cash ahead of Azure AI enterprise backlog acceleration.',
+          postMortemLabel: '12M Post-Mortem: +14.6% vs SPY +7.3% (+7.3% Alpha)',
+          postMortemTone: 'emerald'
+        }
+      ],
+
+      // Opportunities ("Quality at a Good Price" with Reverse DCF Expectations Priced-In)
+      opportunities: [
+        {
+          ticker: 'ACN',
+          name: 'Accenture plc',
+          sectorGroup: 'Technology',
+          sector: 'IT Consulting & Digital Transformation',
+          tag: 'Narrative Shift',
+          fwdPe: '21.4x',
+          fwdPeNum: 21.4,
+          fiveYrAvgPe: '27.8x',
+          roic: '26.4%',
+          fcfYield: '4.6%',
+          impliedFcfGrowth: 7.4,
+          historicalFcfCagr: 13.2,
+          shortReason: 'Market fears GenAI will cannibalize consulting hours, overlooking $3B+ in enterprise AI architecture bookings.',
+          moatSection: 'Accenture is embedded inside 91 of the Fortune Global 100 with multi-year managed-services contracts and deep C-suite trust across every major enterprise software ecosystem.',
+          cheapReasonSection: 'Shares derated ~22% on the narrative that GenAI automates away IT outsourcing. In reality, enterprises must overhaul legacy cloud data pipes before deploying AI agents—a multi-year tailwind where Accenture leads.',
+          risksSection: 'Discretionary consulting budgets in Europe remain sluggish, which could delay conversion of booked backlog into quarterly revenue.'
+        },
+        {
+          ticker: 'CPRT',
+          name: 'Copart, Inc.',
+          sectorGroup: 'Consumer',
+          sector: 'Online Salvage Vehicle Auctions',
+          tag: 'Temporary Headwind',
+          fwdPe: '28.5x',
+          fwdPeNum: 28.5,
+          fiveYrAvgPe: '34.2x',
+          roic: '24.1%',
+          fcfYield: '3.5%',
+          impliedFcfGrowth: 9.8,
+          historicalFcfCagr: 16.5,
+          shortReason: 'Softer used-car auction ASPs compressed near-term margins, even as insurance total-loss frequency keeps climbing.',
+          moatSection: 'Copart owns 18,000+ acres of zoned salvage yard real estate near major metro areas—virtually impossible to replicate due to permitting—creating a two-sided global auction liquidity network.',
+          cheapReasonSection: 'Normalizing used-car prices temporarily reduced fee per lot over two quarters, while rising vehicle repair complexity keeps pushing structural total-loss rates higher.',
+          risksSection: 'Sharp declines in scrap metal or used vehicle prices can temporarily weigh on fee revenue per unit.'
+        },
+        {
+          ticker: 'FI',
+          name: 'Fiserv, Inc.',
+          sectorGroup: 'Financials',
+          sector: 'Merchant Acquiring & Core Banking',
+          tag: 'Model Transition',
+          fwdPe: '16.8x',
+          fwdPeNum: 16.8,
+          fiveYrAvgPe: '21.5x',
+          roic: '18.9%',
+          fcfYield: '5.8%',
+          impliedFcfGrowth: 6.5,
+          historicalFcfCagr: 14.1,
+          shortReason: 'Valued like a legacy bank-tech processor despite Clover’s rapid shift toward higher-margin SMB software & payments.',
+          moatSection: 'Mission-critical core account processing software for thousands of U.S. banks features ~99% retention and high switching costs, paired with Clover’s fast-growing POS ecosystem.',
+          cheapReasonSection: 'Legacy banking contracts grow mid-single digits, masking Clover’s 20%+ value-added software expansion as mix shifts toward higher-margin merchant software.',
+          risksSection: 'Point-of-sale competition from Toast, Square, and Adyen requires sustained R&D reinvestment.'
+        },
+        {
+          ticker: 'AZO',
+          name: 'AutoZone, Inc.',
+          sectorGroup: 'Consumer',
+          sector: 'Automotive Aftermarket Parts',
+          tag: 'Temporary Headwind',
+          fwdPe: '18.6x',
+          fwdPeNum: 18.6,
+          fiveYrAvgPe: '21.9x',
+          roic: '44.2%',
+          fcfYield: '5.1%',
+          impliedFcfGrowth: 6.1,
+          historicalFcfCagr: 11.8,
+          shortReason: 'Deferred discretionary DIY maintenance weighed on comps while commercial mega-hubs scale into an aging 12.6-year U.S. car fleet.',
+          moatSection: 'Density of 7,300+ stores enables sub-30-minute part delivery to commercial garages, backed by negative working capital and relentless buybacks.',
+          cheapReasonSection: 'Budget-constrained drivers deferred non-critical repairs, yet record U.S. vehicle age (12.6 years) guarantees eventual nondiscretionary replacement demand.',
+          risksSection: 'Store wage inflation and FX headwinds in Mexico and Brazil can create quarterly operating margin noise.'
+        },
+        {
+          ticker: 'ADBE',
+          name: 'Adobe Inc.',
+          sectorGroup: 'Technology',
+          sector: 'Creative & Document Cloud Software',
+          tag: 'Narrative Shift',
+          fwdPe: '21.0x',
+          fwdPeNum: 21.0,
+          fiveYrAvgPe: '31.4x',
+          roic: '33.7%',
+          fcfYield: '4.9%',
+          impliedFcfGrowth: 7.9,
+          historicalFcfCagr: 15.4,
+          shortReason: 'Priced as an AI victim despite Firefly workflows driving record Creative Cloud net-new ARR and enterprise seat upgrades.',
+          moatSection: 'Photoshop, Illustrator, Premiere, and Acrobat PDF are universal file-format standards reinforced by commercial copyright indemnity.',
+          cheapReasonSection: 'Anxiety around text-to-image startups compressed Adobe’s multiple by ~30%, even though enterprise legal teams require commercially safe models like Firefly.',
+          risksSection: 'Slower monetization of generative credits or low-end consumer churn to lightweight browser tools.'
+        }
+      ],
+
+      // 5 Automated Signal Alert Rules
+      alertRules: [
+        {
+          id: 'rule-buy-zone',
+          title: 'Double-Trigger Buy Zones',
+          description: 'Fires ONLY when a holding is Underweight AND trading at or below your target Fwd P/E.',
+          enabled: true
+        },
+        {
+          id: 'rule-risk-radar',
+          title: 'Risk Radar Deterioration',
+          description: 'Alerts on moat erosion, balance sheet stress, or breached personal exit rules in active holdings.',
+          enabled: true
+        },
+        {
+          id: 'rule-ceo-noise',
+          title: 'CEO Drama / Noise Filter Alerts',
+          description: 'Tags >2.5% dips caused by executive quotes or tabloid rumors when fundamentals are 0% changed.',
+          enabled: true
+        },
+        {
+          id: 'rule-drift',
+          title: 'Allocation Drift (±3%)',
+          description: 'Notifies you when any holding drifts outside your ±3.0% target portfolio weight band.',
+          enabled: true
+        },
+        {
+          id: 'rule-earnings',
+          title: '3-Day Earnings Reminders',
+          description: 'Delivers consensus EPS and personal thesis KPIs 3 days before your companies report.',
+          enabled: true
+        }
+      ]
+    };
+
+    // =========================================================================
+    // HELPER FUNCTIONS
+    // =========================================================================
+    function getPortfolioTotal() {
+      return state.holdings.reduce((sum, h) => sum + Number(h.value || 0), 0);
+    }
+
+    function getTargetTotal() {
+      return state.holdings.reduce((sum, h) => sum + Number(h.targetPct || 0), 0);
+    }
+
+    function isHoldingInBuyZone(h, totalPortfolioValue) {
+      const actualPct = totalPortfolioValue > 0 ? (h.value / totalPortfolioValue) * 100 : 0;
+      const drift = actualPct - h.targetPct;
+      return drift <= -1.5 && Number(h.fwdPe) <= Number(h.targetPe);
+    }
+
+    function getActiveBuyZoneHoldings() {
+      const total = getPortfolioTotal();
+      return state.holdings.filter(h => isHoldingInBuyZone(h, total));
+    }
+
+    function getFlaggedRiskHoldings() {
+      return state.holdings.filter(h => h.riskStatus === 'at-risk' || h.riskStatus === 'monitor');
+    }
+
+    function formatCurrency(num) {
+      return new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: 'USD',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }).format(num);
+    }
+
+    function formatSignedPct(num) {
+      const rounded = Math.round(num * 10) / 10;
+      if (Math.abs(rounded) < 0.05) return '0.0%';
+      return rounded > 0 ? `+${rounded.toFixed(1)}%` : `${rounded.toFixed(1)}%`;
+    }
+
+    // =========================================================================
+    // NAVIGATION (Strictly 5 Top-Level Tabs)
+    // =========================================================================
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      const tabs = ['dashboard', 'performance', 'risk-radar', 'opportunities', 'alerts'];
+
+      tabs.forEach(t => {
+        const viewEl = document.getElementById(`view-${t}`);
+        const btnEl = document.getElementById(`tab-btn-${t}`);
+        if (!viewEl || !btnEl) return;
+
+        if (t === tabName) {
+          viewEl.classList.remove('hidden');
+          btnEl.className = 'px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-semibold rounded-md bg-white text-zinc-900 shadow-2xs transition-all flex items-center gap-1.5';
+        } else {
+          viewEl.classList.add('hidden');
+          btnEl.className = 'px-2.5 sm:px-3 py-1.5 text-xs sm:text-[13px] font-medium rounded-md text-zinc-500 hover:text-zinc-900 transition-all flex items-center gap-1.5';
+        }
+      });
+
+      if (tabName === 'performance') renderPerformancePage();
+      if (tabName === 'alerts') renderAlertsPage();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // =========================================================================
+    // PERSISTENT SUMMARY STRIP & NAV BADGES
+    // =========================================================================
+    function renderSummaryStrip() {
+      const total = getPortfolioTotal();
+      document.getElementById('strip-portfolio-value').textContent = formatCurrency(total);
+      document.getElementById('strip-today-return').textContent = `+${state.dailyChangePct.toFixed(2)}% / +${formatCurrency(state.dailyChangeUsd)}`;
+      document.getElementById('strip-holdings-count').textContent = `${state.holdings.length}`;
+
+      const flaggedCount = getFlaggedRiskHoldings().length;
+      const riskBadge = document.getElementById('risk-radar-nav-badge');
+      riskBadge.textContent = flaggedCount;
+      riskBadge.className = flaggedCount > 0
+        ? 'inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-amber-100 text-amber-800 tabular-nums'
+        : 'inline-flex items-center px-1.5 py-0.2 rounded-full text-[10px] font-mono font-semibold bg-emerald-100 text-emerald-800 tabular-nums';
+
+      const buyZones = getActiveBuyZoneHoldings();
+      const atRiskCount = state.holdings.filter(h => h.riskStatus === 'at-risk').length;
+      const noiseCount = state.newsItems.filter(n => n.category === 'Drama / Noise').length;
+
+      document.getElementById('strip-status-pills').innerHTML = `
+        <button
+          onclick="openDeployCashDrawer()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200/80 hover:bg-emerald-100/70 transition-colors tabular-nums"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+          <span><strong>${buyZones.length} Buy Zone${buyZones.length === 1 ? '' : 's'} Active</strong></span>
+        </button>
+
+        <button
+          onclick="switchTab('risk-radar')"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium ${atRiskCount > 0 ? 'bg-rose-50 text-rose-800 border-rose-200/80 hover:bg-rose-100/70' : 'bg-zinc-100 text-zinc-700 border-zinc-200'} border transition-colors tabular-nums"
+        >
+          <span class="w-1.5 h-1.5 rounded-full ${atRiskCount > 0 ? 'bg-rose-600' : 'bg-emerald-500'}"></span>
+          <span><strong>${atRiskCount} Thesis At Risk</strong></span>
+        </button>
+
+        <button
+          onclick="switchTab('dashboard'); setNewsFilter('Drama / Noise');"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-violet-50 text-violet-800 border border-violet-200/80 hover:bg-violet-100/70 transition-colors tabular-nums"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-violet-600"></span>
+          <span><strong>${noiseCount} CEO Noise Filtered</strong></span>
+        </button>
+      `;
+    }
+
+    // =========================================================================
+    // DASHBOARD CARD 1: ALLOCATION VS. TARGET & DOUBLE-TRIGGER BUY ZONES
+    // =========================================================================
+    function renderAllocationCard() {
+      const total = getPortfolioTotal();
+      const targetSum = getTargetTotal();
+      const tbody = document.getElementById('allocation-table-body');
+      const bar = document.getElementById('allocation-bar');
+      const legend = document.getElementById('allocation-bar-legend');
+      const editBtnLabel = document.getElementById('edit-targets-label');
+      const editBtn = document.getElementById('edit-targets-btn');
+      const totalBadge = document.getElementById('target-total-badge');
+
+      if (state.isEditingTargets) {
+        editBtnLabel.textContent = 'Save Targets';
+        editBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors';
+      } else {
+        editBtnLabel.textContent = 'Edit Targets';
+        editBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 transition-colors';
+      }
+
+      const isValidTotal = Math.abs(targetSum - 100) < 0.05;
+      if (state.isEditingTargets || !isValidTotal) {
+        totalBadge.classList.remove('hidden');
+        totalBadge.className = isValidTotal
+          ? 'text-[11px] font-mono font-semibold px-2 py-1 rounded-md tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+          : 'text-[11px] font-mono font-semibold px-2 py-1 rounded-md tabular-nums bg-amber-50 text-amber-800 border border-amber-200';
+        totalBadge.textContent = isValidTotal ? `Sum: 100.0% ✓` : `Sum: ${targetSum.toFixed(1)}% (100% req)`;
+      } else {
+        totalBadge.classList.add('hidden');
+      }
+
+      // Segmented Horizontal Allocation Bar
+      bar.innerHTML = '';
+      legend.innerHTML = '';
+      state.holdings.forEach((h, idx) => {
+        const color = SEGMENT_COLORS[idx % SEGMENT_COLORS.length];
+        const actualPct = total > 0 ? (h.value / total) * 100 : 0;
+
+        const seg = document.createElement('div');
+        seg.style.width = `${Math.max(actualPct, 2)}%`;
+        seg.style.backgroundColor = color;
+        seg.className = 'h-full first:rounded-l-full last:rounded-r-full transition-all duration-300 cursor-pointer hover:opacity-85';
+        seg.title = `${h.ticker}: ${actualPct.toFixed(1)}% (${formatCurrency(h.value)})`;
+        seg.onclick = () => openHoldingDetailDrawer(h.ticker);
+        bar.appendChild(seg);
+
+        const leg = document.createElement('span');
+        leg.className = 'inline-flex items-center gap-1';
+        leg.innerHTML = `<span class="w-2 h-2 rounded-full" style="background:${color}"></span><strong class="text-zinc-700">${h.ticker}</strong><span class="font-mono">${actualPct.toFixed(1)}%</span>`;
+        legend.appendChild(leg);
+      });
+
+      // Table Rows
+      tbody.innerHTML = state.holdings.map((h, idx) => {
+        const color = SEGMENT_COLORS[idx % SEGMENT_COLORS.length];
+        const actualPct = total > 0 ? (h.value / total) * 100 : 0;
+        const drift = actualPct - h.targetPct;
+        const roundedDrift = Math.round(drift * 10) / 10;
+        const inBuyZone = isHoldingInBuyZone(h, total);
+        const isOverweight = roundedDrift >= 3.0;
+
+        // Drift Badge
+        let driftBadgeHtml = '';
+        if (roundedDrift >= 3.0) {
+          driftBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold tabular-nums bg-amber-50 text-amber-700 border border-amber-200/80">+${roundedDrift.toFixed(1)}%</span>`;
+        } else if (roundedDrift > 0.2) {
+          driftBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium tabular-nums bg-zinc-100 text-zinc-700">+${roundedDrift.toFixed(1)}%</span>`;
+        } else if (roundedDrift <= -1.5) {
+          driftBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold tabular-nums bg-rose-50 text-rose-700 border border-rose-200/80">${roundedDrift.toFixed(1)}%</span>`;
+        } else if (roundedDrift < -0.2) {
+          driftBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium tabular-nums bg-rose-50/70 text-rose-600">${roundedDrift.toFixed(1)}%</span>`;
+        } else {
+          driftBadgeHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium tabular-nums bg-zinc-100 text-zinc-600">0.0%</span>`;
+        }
+
+        // Actual / Target % Cell
+        const actualTargetHtml = state.isEditingTargets
+          ? `<div class="inline-flex items-center justify-end gap-1 font-mono text-xs tabular-nums" onclick="event.stopPropagation()">
+              <span class="font-semibold text-zinc-900">${actualPct.toFixed(1)}% /</span>
+              <input
+                type="number"
+                step="0.5"
+                min="0"
+                max="100"
+                value="${h.targetPct}"
+                oninput="handleTargetWeightInput('${h.ticker}', this.value)"
+                class="w-14 text-right px-1.5 py-0.5 rounded border border-zinc-300 bg-white text-xs font-mono font-semibold text-zinc-900 focus:outline-none focus:border-zinc-900"
+              />
+            </div>`
+          : `<span class="font-mono text-xs tabular-nums"><strong class="text-zinc-900">${actualPct.toFixed(1)}%</strong> <span class="text-zinc-400">/ ${h.targetPct.toFixed(1)}%</span></span>`;
+
+        // Fwd P/E vs Target P/E Cell
+        const peCellHtml = state.isEditingTargets
+          ? `<div class="inline-flex items-center justify-end gap-1 font-mono text-xs tabular-nums" onclick="event.stopPropagation()">
+              <span class="text-zinc-600">${h.fwdPe.toFixed(1)}x / ≤</span>
+              <input
+                type="number"
+                step="0.5"
+                min="1"
+                max="150"
+                value="${h.targetPe}"
+                oninput="handleTargetPeInput('${h.ticker}', this.value)"
+                class="w-14 text-right px-1.5 py-0.5 rounded border border-zinc-300 bg-white text-xs font-mono font-semibold text-zinc-900 focus:outline-none focus:border-zinc-900"
+              />
+            </div>`
+          : `<span class="font-mono text-xs tabular-nums ${h.fwdPe <= h.targetPe ? 'text-emerald-700 font-semibold' : 'text-zinc-600'}">${h.fwdPe.toFixed(1)}x <span class="text-zinc-400 font-normal">/ ≤${h.targetPe.toFixed(0)}x</span></span>`;
+
+        // Signal Badge Cell ("BUY ZONE" or "OVERWEIGHT" or "ON TARGET")
+        let signalCellHtml = '';
+        if (inBuyZone) {
+          signalCellHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide uppercase bg-emerald-600 text-white shadow-2xs">BUY ZONE</span>`;
+        } else if (isOverweight) {
+          signalCellHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide uppercase bg-amber-100 text-amber-800 border border-amber-200/80">OVERWEIGHT</span>`;
+        } else {
+          signalCellHtml = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium text-zinc-500 bg-zinc-100">Aligned</span>`;
+        }
+
+        return `
+          <tr onclick="openHoldingDetailDrawer('${h.ticker}')" class="group hover:bg-zinc-50/90 transition-colors cursor-pointer">
+            <td class="py-2.5 pr-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${color}"></span>
+                <div>
+                  <div class="font-semibold text-[13px] text-zinc-900 group-hover:underline">${h.ticker}</div>
+                  <div class="text-[10px] text-zinc-400 truncate max-w-[105px] sm:max-w-[130px]">${h.name}</div>
+                </div>
+              </div>
+            </td>
+            <td class="py-2.5 px-1.5 text-right">${actualTargetHtml}</td>
+            <td class="py-2.5 px-1.5 text-right">${driftBadgeHtml}</td>
+            <td class="py-2.5 px-1.5 text-right">${peCellHtml}</td>
+            <td class="py-2.5 pl-2 text-right">${signalCellHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function toggleEditTargets() {
+      state.isEditingTargets = !state.isEditingTargets;
+      renderAllocationCard();
+      if (!state.isEditingTargets) {
+        const sum = getTargetTotal();
+        showToast(Math.abs(sum - 100) < 0.05
+          ? 'Saved target weights & Max Buy Zone P/E rules.'
+          : `Saved targets (Note: sum is ${sum.toFixed(1)}%, recommended 100%).`
+        );
+      }
+    }
+
+    function handleTargetWeightInput(ticker, val) {
+      const h = state.holdings.find(item => item.ticker === ticker);
+      if (!h) return;
+      const num = parseFloat(val);
+      h.targetPct = isNaN(num) ? 0 : Math.max(0, Math.min(100, num));
+      refreshInPlaceAllocationCells();
+    }
+
+    function handleTargetPeInput(ticker, val) {
+      const h = state.holdings.find(item => item.ticker === ticker);
+      if (!h) return;
+      const num = parseFloat(val);
+      h.targetPe = isNaN(num) ? 0 : Math.max(0, num);
+      refreshInPlaceAllocationCells();
+    }
+
+    function refreshInPlaceAllocationCells() {
+      const total = getPortfolioTotal();
+      const targetSum = getTargetTotal();
+      const badge = document.getElementById('target-total-badge');
+      const valid = Math.abs(targetSum - 100) < 0.05;
+
+      badge.classList.remove('hidden');
+      badge.className = valid
+        ? 'text-[11px] font-mono font-semibold px-2 py-1 rounded-md tabular-nums bg-emerald-50 text-emerald-700 border border-emerald-200/80'
+        : 'text-[11px] font-mono font-semibold px-2 py-1 rounded-md tabular-nums bg-amber-50 text-amber-800 border border-amber-200';
+      badge.textContent = valid ? `Sum: 100.0% ✓` : `Sum: ${targetSum.toFixed(1)}% (100% req)`;
+
+      const rows = document.querySelectorAll('#allocation-table-body tr');
+      state.holdings.forEach((h, idx) => {
+        const row = rows[idx];
+        if (!row) return;
+        const actualPct = total > 0 ? (h.value / total) * 100 : 0;
+        const drift = actualPct - h.targetPct;
+        const roundedDrift = Math.round(drift * 10) / 10;
+        const inBuyZone = isHoldingInBuyZone(h, total);
+        const isOverweight = roundedDrift >= 3.0;
+
+        // Drift cell
+        const driftCell = row.children[2];
+        if (roundedDrift >= 3.0) {
+          driftCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold tabular-nums bg-amber-50 text-amber-700 border border-amber-200/80">+${roundedDrift.toFixed(1)}%</span>`;
+        } else if (roundedDrift > 0.2) {
+          driftCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium tabular-nums bg-zinc-100 text-zinc-700">+${roundedDrift.toFixed(1)}%</span>`;
+        } else if (roundedDrift <= -1.5) {
+          driftCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold tabular-nums bg-rose-50 text-rose-700 border border-rose-200/80">${roundedDrift.toFixed(1)}%</span>`;
+        } else if (roundedDrift < -0.2) {
+          driftCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium tabular-nums bg-rose-50/70 text-rose-600">${roundedDrift.toFixed(1)}%</span>`;
+        } else {
+          driftCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-mono font-medium tabular-nums bg-zinc-100 text-zinc-600">0.0%</span>`;
+        }
+
+        // Signal cell
+        const signalCell = row.children[4];
+        if (inBuyZone) {
+          signalCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide uppercase bg-emerald-600 text-white shadow-2xs">BUY ZONE</span>`;
+        } else if (isOverweight) {
+          signalCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide uppercase bg-amber-100 text-amber-800 border border-amber-200/80">OVERWEIGHT</span>`;
+        } else {
+          signalCell.innerHTML = `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-medium text-zinc-500 bg-zinc-100">Aligned</span>`;
+        }
+      });
+
+      renderSummaryStrip();
+    }
+
+    // =========================================================================
+    // DASHBOARD CARD 2: HIDDEN CONCENTRATION & OVERLAP CHECK
+    // =========================================================================
+    function setConcentrationTab(tab) {
+      state.concentrationTab = tab;
+      renderConcentrationCard();
+    }
+
+    function renderConcentrationCard() {
+      const total = getPortfolioTotal();
+      if (total <= 0) return;
+
+      const tabs = ['sector', 'geo', 'macro'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`conc-tab-${t}`);
+        if (!btn) return;
+        btn.className = state.concentrationTab === t
+          ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all'
+          : 'px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all';
+      });
+
+      // Compute Sector, Geography, and Shared Macro Drivers
+      const sectorMap = { Technology: 0, Financials: 0, Consumer: 0 };
+      let na = 0, eu = 0, apac = 0;
+      let macroItAds = 0, macroConsumer = 0;
+
+      state.holdings.forEach(h => {
+        const w = (h.value / total) * 100;
+        const sec = sectorMap[h.sectorGroup] !== undefined ? h.sectorGroup : 'Consumer';
+        sectorMap[sec] += w;
+
+        na += (h.value / total) * (h.geoMix?.na ?? 60);
+        eu += (h.value / total) * (h.geoMix?.eu ?? 20);
+        apac += (h.value / total) * (h.geoMix?.apac ?? 20);
+
+        macroItAds += (h.value / total) * (h.macroExposures?.enterpriseItAds ?? 40);
+        macroConsumer += (h.value / total) * (h.macroExposures?.consumerSpend ?? 60);
+      });
+
+      const barsEl = document.getElementById('concentration-bars-container');
+      let rows = [];
+
+      if (state.concentrationTab === 'sector') {
+        rows = [
+          { label: 'Technology (MSFT, GOOGL)', pct: sectorMap.Technology, color: 'bg-zinc-900' },
+          { label: 'Financials & Payments (BRK.B, V)', pct: sectorMap.Financials, color: 'bg-zinc-600' },
+          { label: 'Consumer & Retail (COST, NKE)', pct: sectorMap.Consumer, color: 'bg-zinc-400' }
+        ];
+      } else if (state.concentrationTab === 'geo') {
+        rows = [
+          { label: 'North America Revenue', pct: na, color: 'bg-sky-600' },
+          { label: 'Europe Revenue', pct: eu, color: 'bg-sky-400' },
+          { label: 'Asia-Pacific & Emerging Markets', pct: apac, color: 'bg-sky-300' }
+        ];
+      } else {
+        rows = [
+          { label: 'Enterprise IT & Digital Ad Budgets', pct: macroItAds, color: 'bg-amber-500' },
+          { label: 'Global Consumer & Retail Spending', pct: macroConsumer, color: 'bg-zinc-700' }
+        ];
+      }
+
+      barsEl.innerHTML = rows.map(r => `
+        <div class="tabular-nums">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="font-medium text-zinc-700">${r.label}</span>
+            <span class="font-mono font-semibold text-zinc-900">${r.pct.toFixed(1)}%</span>
+          </div>
+          <div class="h-2 w-full rounded-full bg-zinc-100 overflow-hidden">
+            <div style="width:${Math.min(100, r.pct)}%" class="h-full ${r.color} rounded-full transition-all duration-300"></div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('concentration-overlap-alert').innerHTML = `
+        <svg class="w-4 h-4 text-amber-600 shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+          <line x1="12" y1="9" x2="12" y2="13" />
+          <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <div>
+          <strong class="font-semibold text-amber-900">Hidden Macro Overlap Alert:</strong>
+          <span class="font-mono font-bold text-amber-950">${macroItAds.toFixed(1)}%</span> of your look-through portfolio relies on <strong>Enterprise IT &amp; Digital Ad Budgets</strong> (MSFT, GOOGL, V commercial, BRK.B industrials).
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // DASHBOARD CARD 3: EARNINGS & POST-EARNINGS THESIS CHECK
+    // =========================================================================
+    function setEarningsCardMode(mode) {
+      state.earningsCardMode = mode;
+      renderEarningsCard();
+    }
+
+    function renderEarningsCard() {
+      const upBtn = document.getElementById('earnings-mode-upcoming');
+      const chkBtn = document.getElementById('earnings-mode-checks');
+      const content = document.getElementById('earnings-card-content');
+
+      if (state.earningsCardMode === 'upcoming') {
+        upBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all';
+        chkBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all';
+
+        content.innerHTML = state.upcomingEarnings.map(item => {
+          const bellClasses = item.notify
+            ? 'text-zinc-900 bg-zinc-100 border-zinc-300'
+            : 'text-zinc-400 bg-white border-zinc-200 hover:text-zinc-600';
+
+          const urgencyBadge = item.daysAway <= 7
+            ? 'bg-amber-50 text-amber-800 border-amber-200/80 font-semibold'
+            : 'bg-zinc-100 text-zinc-600 border-zinc-200/60 font-medium';
+
+          return `
+            <div class="py-2.5 first:pt-1 last:pb-1 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-lg border border-zinc-200 bg-[#FAFAFA] flex flex-col items-center justify-center shrink-0 tabular-nums">
+                  <span class="text-[9px] font-bold tracking-wider text-zinc-400 uppercase leading-none">${item.month}</span>
+                  <span class="text-xs font-bold font-mono text-zinc-900 leading-tight mt-0.5">${item.day}</span>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <button onclick="openHoldingDetailDrawer('${item.ticker}')" class="font-semibold text-[13px] text-zinc-900 hover:underline">${item.ticker}</button>
+                    <span class="text-xs text-zinc-500">${item.quarter}</span>
+                  </div>
+                  <div class="text-xs text-zinc-500 mt-0.5 tabular-nums truncate">
+                    Consensus EPS: <span class="font-mono font-medium text-zinc-700">${item.consensusEps}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-mono border tabular-nums ${urgencyBadge}">in ${item.daysAway}d</span>
+                <button
+                  onclick="toggleEarningsBell('${item.id}')"
+                  title="${item.notify ? 'Reminder active' : 'Enable reminder'}"
+                  class="p-1.5 rounded-lg border transition-colors ${bellClasses}"
+                >
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="${item.notify ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        chkBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all';
+        upBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all';
+
+        const featured = ['NKE', 'GOOGL', 'MSFT'].map(t => state.holdings.find(h => h.ticker === t)).filter(Boolean);
+        content.innerHTML = featured.map(h => {
+          const pe = h.postEarnings;
+          const badgeCls = pe.verdictTone === 'at-risk'
+            ? 'bg-rose-50 text-rose-700 border-rose-200/80'
+            : pe.verdictTone === 'monitor'
+              ? 'bg-amber-50 text-amber-800 border-amber-200/80'
+              : 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
+
+          return `
+            <div class="py-2.5 first:pt-1 last:pb-1 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-[13px] text-zinc-900">${h.ticker}</span>
+                  <span class="text-[11px] text-zinc-400">${pe.quarter}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold border ${badgeCls}">${pe.verdict}</span>
+                  <button onclick="openPostEarningsDrawer('${h.ticker}')" class="text-[11px] font-semibold text-zinc-700 hover:text-zinc-950 underline">Full Scorecard</button>
+                </div>
+              </div>
+              <ul class="space-y-0.5 text-[11px] text-zinc-600 leading-snug">
+                <li><strong class="text-zinc-800">1. Cash Flow &amp; Rev:</strong> ${pe.cashFlowAndRev}</li>
+                <li><strong class="text-zinc-800">2. Margin &amp; Moat:</strong> ${pe.marginAndMoat}</li>
+                <li><strong class="text-zinc-800">3. Guidance Flags:</strong> ${pe.guidanceFlags}</li>
+              </ul>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function toggleEarningsBell(id) {
+      const item = state.upcomingEarnings.find(e => e.id === id);
+      if (!item) return;
+      item.notify = !item.notify;
+      renderEarningsCard();
+      showToast(item.notify ? `Earnings reminder active for ${item.ticker}.` : `Earnings reminder muted for ${item.ticker}.`);
+    }
+
+    // =========================================================================
+    // DASHBOARD CARD 4: MY HOLDINGS NEWS (CEO DRAMA DETECTOR) + SPOTLIGHT
+    // =========================================================================
+    function setNewsFilter(filter) {
+      state.selectedNewsFilter = filter;
+      renderNewsCard();
+    }
+
+    function renderNewsCard() {
+      const pillsEl = document.getElementById('news-filter-pills');
+      const listEl = document.getElementById('holdings-news-list');
+      const spotlightEl = document.getElementById('dashboard-opp-spotlight-banner');
+
+      const filterOptions = ['All', 'Fundamental Signal', 'Drama / Noise', ...state.holdings.map(h => h.ticker)];
+      pillsEl.innerHTML = filterOptions.map(opt => {
+        const active = state.selectedNewsFilter === opt;
+        let cls = active
+          ? 'bg-zinc-900 text-white border-zinc-900 font-semibold'
+          : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100 font-medium';
+        if (!active && opt === 'Drama / Noise') {
+          cls = 'bg-violet-50/70 text-violet-800 border-violet-200 hover:bg-violet-100/80 font-medium';
+        }
+        return `
+          <button onclick="setNewsFilter('${opt}')" class="px-2.5 py-0.5 rounded-full text-[11px] border transition-colors ${cls}">
+            ${opt}
+          </button>
+        `;
+      }).join('');
+
+      let filtered = state.newsItems;
+      if (state.selectedNewsFilter === 'Fundamental Signal' || state.selectedNewsFilter === 'Drama / Noise') {
+        filtered = state.newsItems.filter(n => n.category === state.selectedNewsFilter);
+      } else if (state.selectedNewsFilter !== 'All') {
+        filtered = state.newsItems.filter(n => n.ticker === state.selectedNewsFilter);
+      } else {
+        filtered = state.newsItems.slice(0, 3);
+      }
+
+      document.getElementById('news-showing-count').textContent = `${filtered.length} item${filtered.length === 1 ? '' : 's'}`;
+
+      listEl.innerHTML = filtered.map(item => {
+        let badgeCls = 'bg-zinc-100 text-zinc-700 border-zinc-200';
+        if (item.badgeTone === 'violet') badgeCls = 'bg-violet-50 text-violet-800 border-violet-200';
+        else if (item.badgeTone === 'amber') badgeCls = 'bg-amber-50 text-amber-800 border-amber-200';
+        else if (item.badgeTone === 'rose') badgeCls = 'bg-rose-50 text-rose-700 border-rose-200';
+        else if (item.badgeTone === 'sky') badgeCls = 'bg-sky-50 text-sky-700 border-sky-200';
+        else if (item.badgeTone === 'emerald') badgeCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+
+        const isNoise = item.category === 'Drama / Noise';
+
+        return `
+          <div class="py-2.5 first:pt-1 last:pb-1">
+            <div class="flex items-center justify-between gap-2 mb-1 flex-wrap">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <button onclick="openHoldingDetailDrawer('${item.ticker}')" class="font-bold text-xs text-zinc-900 hover:underline">${item.ticker}</button>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold border ${badgeCls}">${item.badgeLabel}</span>
+                ${isNoise ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-zinc-100 text-zinc-600">0% Fundamental Change</span>' : ''}
+              </div>
+              <span class="text-[11px] font-mono text-zinc-400 tabular-nums">${item.source} · ${item.timeAgo}</span>
+            </div>
+
+            <p class="text-xs font-medium text-zinc-800 leading-snug">${item.headline}</p>
+
+            <div class="mt-1 flex items-center justify-between gap-2 text-[11px]">
+              <span class="${isNoise ? 'text-zinc-600 font-medium' : 'text-zinc-500'}">${item.realityCheck}</span>
+              ${item.actionLinkText
+                ? `<button onclick="${item.ticker === 'NKE' ? "switchTab('risk-radar')" : `openHoldingDetailDrawer('${item.ticker}')`}" class="font-semibold text-emerald-700 hover:underline shrink-0">${item.actionLinkText}</button>`
+                : ''
+              }
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Bottom Opportunities Spotlight Banner (ACN & CPRT)
+      spotlightEl.innerHTML = `
+        <div class="p-3 rounded-xl bg-[#FAFAFA] border border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200/80">Opportunities Spotlight</span>
+              <button onclick="openOpportunityDrawer('ACN')" class="text-xs font-bold text-zinc-900 hover:underline">ACN (26.4% ROIC)</button>
+              <span class="text-zinc-300">·</span>
+              <button onclick="openOpportunityDrawer('CPRT')" class="text-xs font-bold text-zinc-900 hover:underline">CPRT (24.1% ROIC)</button>
+            </div>
+            <p class="text-[11px] text-zinc-500 truncate mt-0.5">5 compounders pricing in ~6–9% FCF growth vs 12–16% historical compounding.</p>
+          </div>
+          <button
+            onclick="switchTab('opportunities')"
+            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-zinc-100 border border-zinc-200 text-xs font-semibold text-zinc-900 transition-colors shrink-0 self-start sm:self-center"
+          >
+            <span>Opportunities →</span>
+          </button>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // TAB 2: PERFORMANCE & DECISION JOURNAL
+    // =========================================================================
+    function setPerfViewMode(mode) {
+      state.perfViewMode = mode;
+      renderPerformancePage();
+    }
+
+    function setPerfTimeframe(tf) {
+      state.perfTimeframe = tf;
+      renderPerformancePage();
+    }
+
+    function toggleBenchmarkSeries(series, checked) {
+      if (series === 'spy') state.showSpy = checked;
+      if (series === 'qqq') state.showQqq = checked;
+      renderPerformancePage();
+    }
+
+    function renderPerformancePage() {
+      const ds = state.performanceDatasets[state.perfTimeframe];
+      if (!ds) return;
+
+      // Toggle buttons styling
+      const benchBtn = document.getElementById('perf-mode-benchmark');
+      const dollarBtn = document.getElementById('perf-mode-dollar');
+      const togglesWrap = document.getElementById('perf-benchmark-toggles');
+      const subtitleEl = document.getElementById('perf-chart-subtitle');
+
+      if (state.perfViewMode === 'benchmark') {
+        benchBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all';
+        dollarBtn.className = 'px-3 py-1.5 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all';
+        togglesWrap.classList.remove('hidden');
+        subtitleEl.textContent = 'Time-Weighted Return (TWR) strips out deposit distortions for an apples-to-apples comparison vs. S&P 500 (SPY) & Nasdaq-100 (QQQ).';
+      } else {
+        dollarBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all';
+        benchBtn.className = 'px-3 py-1.5 rounded-md text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-all';
+        togglesWrap.classList.add('hidden');
+        subtitleEl.textContent = 'Separates Total Portfolio Market Value from Net Invested Capital (cash deposits) so you see pure investment gains.';
+      }
+
+      // Timeframe Pills
+      const tfs = ['1M', '6M', 'YTD', '1Y', 'ALL'];
+      document.getElementById('perf-timeframe-pills').innerHTML = tfs.map(tf => {
+        const active = state.perfTimeframe === tf;
+        return `
+          <button
+            onclick="setPerfTimeframe('${tf}')"
+            class="px-2.5 py-1 rounded-md text-xs font-mono ${active ? 'font-semibold bg-white text-zinc-900 shadow-2xs' : 'font-medium text-zinc-500 hover:text-zinc-900'} transition-all"
+          >
+            ${tf}
+          </button>
+        `;
+      }).join('');
+
+      // Summary Row above SVG
+      const statsEl = document.getElementById('perf-stats-row');
+      if (state.perfViewMode === 'benchmark') {
+        const s = ds.summary;
+        const alphaSpy = s.portPct - s.spyPct;
+        const alphaQqq = s.portPct - s.qqqPct;
+        statsEl.innerHTML = `
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">SignalFolio (${state.perfTimeframe})</span>
+            <span class="text-base font-bold font-mono ${s.portPct >= 0 ? 'text-emerald-700' : 'text-rose-700'}">${s.portPct >= 0 ? '+' : ''}${s.portPct.toFixed(2)}%</span>
+          </div>
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">S&amp;P 500 (SPY)</span>
+            <span class="text-sm font-semibold font-mono text-sky-700">${s.spyPct >= 0 ? '+' : ''}${s.spyPct.toFixed(2)}% <span class="text-[11px] text-emerald-700">(${alphaSpy >= 0 ? '+' : ''}${alphaSpy.toFixed(2)}% alpha)</span></span>
+          </div>
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">Nasdaq-100 (QQQ)</span>
+            <span class="text-sm font-semibold font-mono text-violet-700">${s.qqqPct >= 0 ? '+' : ''}${s.qqqPct.toFixed(2)}% <span class="text-[11px] text-emerald-700">(${alphaQqq >= 0 ? '+' : ''}${alphaQqq.toFixed(2)}% alpha)</span></span>
+          </div>
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">MWR (${state.perfTimeframe})</span>
+            <span class="text-sm font-semibold font-mono text-zinc-900">${s.mwr >= 0 ? '+' : ''}${s.mwr.toFixed(2)}% <span class="text-[11px] text-emerald-700">(${s.timingAlpha})</span></span>
+          </div>
+        `;
+      } else {
+        const endVal = getPortfolioTotal();
+        const startInvested = ds.investedUsd[0];
+        const endInvested = state.netInvestedCapital;
+        const netGain = endVal - endInvested;
+        statsEl.innerHTML = `
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">Total Portfolio Value</span>
+            <span class="text-base font-bold font-mono text-zinc-900">${formatCurrency(endVal)}</span>
+          </div>
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">Net Invested Capital</span>
+            <span class="text-sm font-semibold font-mono text-zinc-600">${formatCurrency(endInvested)}</span>
+          </div>
+          <div>
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block">Cumulative Market Profit</span>
+            <span class="text-sm font-bold font-mono text-emerald-700">+${formatCurrency(netGain)} (+${((netGain / endInvested) * 100).toFixed(1)}%)</span>
+          </div>
+        `;
+      }
+
+      renderSvgChart(ds);
+      renderDecisionJournal();
+    }
+
+    function renderSvgChart(ds) {
+      const svg = document.getElementById('performance-svg');
+      const W = 920, H = 310;
+      const padL = 62, padR = 24, padT = 22, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const n = ds.labels.length;
+
+      let allValues = [];
+      let seriesList = [];
+
+      if (state.perfViewMode === 'benchmark') {
+        seriesList.push({ key: 'port', label: 'SignalFolio TWR', data: ds.portfolioPct, color: '#059669', width: 2.8, dashed: false });
+        if (state.showSpy) seriesList.push({ key: 'spy', label: 'S&P 500 (SPY)', data: ds.spyPct, color: '#0284C7', width: 2.0, dashed: false });
+        if (state.showQqq) seriesList.push({ key: 'qqq', label: 'Nasdaq-100 (QQQ)', data: ds.qqqPct, color: '#7C3AED', width: 2.0, dashed: false });
+      } else {
+        // Sync final point with live portfolio total
+        const livePortUsd = [...ds.portfolioUsd];
+        livePortUsd[livePortUsd.length - 1] = getPortfolioTotal();
+        const liveInvUsd = [...ds.investedUsd];
+        liveInvUsd[liveInvUsd.length - 1] = state.netInvestedCapital;
+
+        seriesList.push({ key: 'portUsd', label: 'Portfolio Value', data: livePortUsd, color: '#18181B', width: 2.8, dashed: false });
+        seriesList.push({ key: 'invUsd', label: 'Net Invested Capital', data: liveInvUsd, color: '#71717A', width: 2.0, dashed: true });
+      }
+
+      seriesList.forEach(s => allValues.push(...s.data));
+      if (state.perfViewMode === 'benchmark') allValues.push(0);
+
+      let minVal = Math.min(...allValues);
+      let maxVal = Math.max(...allValues);
+      const span = Math.max(maxVal - minVal, 1);
+      minVal -= span * 0.12;
+      maxVal += span * 0.12;
+
+      const xFor = i => padL + (n === 1 ? plotW / 2 : (i / (n - 1)) * plotW);
+      const yFor = v => padT + ((maxVal - v) / (maxVal - minVal)) * plotH;
+
+      // Save hover geometry
+      state.chartHoverPoints = ds.labels.map((label, i) => ({
+        x: xFor(i),
+        label,
+        values: seriesList.map(s => ({
+          label: s.label,
+          color: s.color,
+          raw: s.data[i],
+          y: yFor(s.data[i])
+        }))
+      }));
+
+      // Gridlines (5 horizontal steps)
+      let gridHtml = '';
+      for (let g = 0; g <= 4; g++) {
+        const val = minVal + (g / 4) * (maxVal - minVal);
+        const y = yFor(val);
+        const formattedAxis = state.perfViewMode === 'benchmark'
+          ? `${val >= 0 ? '+' : ''}${val.toFixed(1)}%`
+          : `$${(val / 1000).toFixed(1)}k`;
+        gridHtml += `
+          <line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#E4E4E7" stroke-width="1" />
+          <text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#71717A" font-size="11" font-family="JetBrains Mono, monospace">${formattedAxis}</text>
+        `;
+      }
+
+      // Zero baseline in Benchmark view
+      if (state.perfViewMode === 'benchmark') {
+        const zeroY = yFor(0);
+        gridHtml += `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="#A1A1AA" stroke-width="1" stroke-dasharray="4 4" />`;
+      }
+
+      // X-axis labels
+      let xLabelsHtml = ds.labels.map((lbl, i) => `
+        <text x="${xFor(i)}" y="${H - 8}" text-anchor="middle" fill="#71717A" font-size="11" font-family="JetBrains Mono, monospace">${lbl}</text>
+      `).join('');
+
+      // Shaded area for primary series (or between Portfolio Value & Net Invested Capital in Dollar View)
+      let areaHtml = '';
+      const primary = seriesList[0];
+      if (state.perfViewMode === 'dollar' && seriesList.length === 2) {
+        const secondary = seriesList[1];
+        const topPts = primary.data.map((v, i) => `${xFor(i)},${yFor(v)}`).join(' L ');
+        const botPts = [...secondary.data].reverse().map((v, revIdx) => {
+          const origIdx = n - 1 - revIdx;
+          return `${xFor(origIdx)},${yFor(v)}`;
+        }).join(' L ');
+        areaHtml = `<path d="M ${topPts} L ${botPts} Z" fill="#10B981" fill-opacity="0.12" />`;
+      } else {
+        const linePts = primary.data.map((v, i) => `${xFor(i)},${yFor(v)}`).join(' L ');
+        areaHtml = `<path d="M ${xFor(0)},${H - padB} L ${linePts} L ${xFor(n - 1)},${H - padB} Z" fill="${primary.color}" fill-opacity="0.07" />`;
+      }
+
+      // Lines + Endpoint Dots
+      let linesHtml = seriesList.map(s => {
+        const pathD = s.data.map((v, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i)} ${yFor(v)}`).join(' ');
+        const lastX = xFor(n - 1);
+        const lastY = yFor(s.data[n - 1]);
+        return `
+          <path d="${pathD}" fill="none" stroke="${s.color}" stroke-width="${s.width}" stroke-linecap="round" stroke-linejoin="round" ${s.dashed ? 'stroke-dasharray="6 4"' : ''} />
+          <circle cx="${lastX}" cy="${lastY}" r="4" fill="${s.color}" stroke="#FFFFFF" stroke-width="1.5" />
+        `;
+      }).join('');
+
+      svg.innerHTML = `
+        ${gridHtml}
+        ${xLabelsHtml}
+        ${areaHtml}
+        ${linesHtml}
+        <g id="svg-hover-layer" class="hidden">
+          <line id="svg-crosshair-line" x1="0" y1="${padT}" x2="0" y2="${H - padB}" stroke="#18181B" stroke-width="1" stroke-dasharray="3 3" />
+          <g id="svg-crosshair-dots"></g>
+        </g>
+      `;
+    }
+
+    function handleChartHover(event) {
+      const svg = document.getElementById('performance-svg');
+      if (!svg || state.chartHoverPoints.length === 0) return;
+
+      const rect = svg.getBoundingClientRect();
+      const clientX = event.touches ? event.touches[0].clientX : event.clientX;
+      const svgX = ((clientX - rect.left) / rect.width) * 920;
+
+      // Snap to nearest point
+      let nearest = state.chartHoverPoints[0];
+      let minDist = Math.abs(svgX - nearest.x);
+      state.chartHoverPoints.forEach(pt => {
+        const d = Math.abs(svgX - pt.x);
+        if (d < minDist) {
+          minDist = d;
+          nearest = pt;
+        }
+      });
+
+      const hoverLayer = document.getElementById('svg-hover-layer');
+      const line = document.getElementById('svg-crosshair-line');
+      const dots = document.getElementById('svg-crosshair-dots');
+      const tooltip = document.getElementById('chart-tooltip');
+
+      if (!hoverLayer || !line || !dots || !tooltip) return;
+
+      hoverLayer.classList.remove('hidden');
+      line.setAttribute('x1', nearest.x);
+      line.setAttribute('x2', nearest.x);
+
+      dots.innerHTML = nearest.values.map(v => `
+        <circle cx="${nearest.x}" cy="${v.y}" r="4.5" fill="${v.color}" stroke="#FFFFFF" stroke-width="2" />
+      `).join('');
+
+      tooltip.classList.remove('hidden');
+      tooltip.innerHTML = `
+        <div class="font-mono text-[11px] font-semibold text-zinc-400 uppercase mb-1.5">${nearest.label} · ${state.perfTimeframe}</div>
+        <div class="space-y-1">
+          ${nearest.values.map(v => {
+            const valStr = state.perfViewMode === 'benchmark'
+              ? `${v.raw >= 0 ? '+' : ''}${v.raw.toFixed(2)}%`
+              : formatCurrency(v.raw);
+            return `
+              <div class="flex items-center justify-between gap-4">
+                <span class="inline-flex items-center gap-1.5 text-zinc-700 font-medium">
+                  <span class="w-2 h-2 rounded-full" style="background:${v.color}"></span>
+                  ${v.label}
+                </span>
+                <span class="font-mono font-bold text-zinc-900">${valStr}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    function hideChartTooltip() {
+      document.getElementById('svg-hover-layer')?.classList.add('hidden');
+      document.getElementById('chart-tooltip')?.classList.add('hidden');
+    }
+
+    // Decision Journal Rendering & Inline Form
+    function toggleNewDecisionForm() {
+      document.getElementById('new-decision-form').classList.toggle('hidden');
+    }
+
+    function handleLogDecisionSubmit(event) {
+      event.preventDefault();
+      const ticker = document.getElementById('dec-ticker').value.trim().toUpperCase();
+      const actionType = document.getElementById('dec-type').value;
+      const price = parseFloat(document.getElementById('dec-price').value);
+      const pe = parseFloat(document.getElementById('dec-pe').value);
+      const rationale = document.getElementById('dec-rationale').value.trim();
+
+      if (!ticker || isNaN(price) || isNaN(pe) || !rationale) return;
+
+      state.decisionJournal.unshift({
+        id: `dec-${Date.now()}`,
+        date: 'Nov 26, 2026',
+        ticker,
+        actionType,
+        priceAtEntry: formatCurrency(price),
+        fwdPeAtEntry: `${pe.toFixed(1)}x`,
+        rationale,
+        postMortemLabel: '6M Post-Mortem Scheduled: May 26, 2027 (Tracking vs SPY & QQQ)',
+        postMortemTone: 'zinc'
+      });
+
+      document.getElementById('new-decision-form').reset();
+      document.getElementById('new-decision-form').classList.add('hidden');
+      renderDecisionJournal();
+      showToast(`Logged ${ticker} (${actionType}) to Decision Journal.`);
+    }
+
+    function renderDecisionJournal() {
+      const grid = document.getElementById('decision-journal-grid');
+      if (!grid) return;
+
+      grid.innerHTML = state.decisionJournal.map(entry => {
+        const badgeCls = entry.postMortemTone === 'emerald'
+          ? 'bg-emerald-50 text-emerald-800 border-emerald-200/80'
+          : entry.postMortemTone === 'rose'
+            ? 'bg-rose-50 text-rose-800 border-rose-200/80'
+            : 'bg-zinc-100 text-zinc-700 border-zinc-200';
+
+        return `
+          <div class="p-4 rounded-xl border border-zinc-200 bg-[#FAFAFA] flex flex-col justify-between space-y-3">
+            <div>
+              <div class="flex items-center justify-between gap-2 flex-wrap mb-1.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-sm text-zinc-900">${entry.ticker}</span>
+                  <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-zinc-200 text-zinc-700">${entry.actionType}</span>
+                </div>
+                <span class="text-[11px] font-mono text-zinc-400 tabular-nums">${entry.date}</span>
+              </div>
+
+              <div class="flex items-center gap-3 text-xs font-mono text-zinc-500 mb-2 tabular-nums">
+                <span>Price: <strong class="text-zinc-800">${entry.priceAtEntry}</strong></span>
+                <span>·</span>
+                <span>Fwd P/E: <strong class="text-zinc-800">${entry.fwdPeAtEntry}</strong></span>
+              </div>
+
+              <p class="text-xs text-zinc-700 leading-relaxed">"${entry.rationale}"</p>
+            </div>
+
+            <div class="pt-2.5 border-t border-zinc-200/70">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-mono font-semibold border tabular-nums ${badgeCls}">
+                ${entry.postMortemLabel}
+              </span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // TAB 3: RISK RADAR (SCOPED EXCLUSIVELY TO ACTIVE HOLDINGS)
+    // =========================================================================
+    function setRiskFilter(filterId) {
+      state.selectedRiskFilter = filterId;
+      renderRiskRadarPage();
+    }
+
+    function renderRiskRadarPage() {
+      const total = getPortfolioTotal();
+      const pillsEl = document.getElementById('risk-filter-pills');
+      const cardsListEl = document.getElementById('risk-radar-cards-list');
+
+      const actionReqCount = getFlaggedRiskHoldings().length;
+      const intactCount = state.holdings.filter(h => h.riskStatus === 'intact').length;
+
+      const filters = [
+        { id: 'All', label: `All Holdings (${state.holdings.length})` },
+        { id: 'ActionRequired', label: `Action Required (${actionReqCount})` },
+        { id: 'Intact', label: `Thesis Intact (${intactCount})` }
+      ];
+
+      pillsEl.innerHTML = filters.map(f => {
+        const active = state.selectedRiskFilter === f.id;
+        return `
+          <button
+            onclick="setRiskFilter('${f.id}')"
+            class="px-3 py-1.5 rounded-lg text-xs border transition-colors ${active ? 'bg-zinc-900 text-white border-zinc-900 font-semibold' : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100 font-medium'}"
+          >
+            ${f.label}
+          </button>
+        `;
+      }).join('');
+
+      const priority = { 'at-risk': 0, 'monitor': 1, 'intact': 2 };
+      let visible = [...state.holdings].sort((a, b) => priority[a.riskStatus] - priority[b.riskStatus]);
+      if (state.selectedRiskFilter === 'ActionRequired') {
+        visible = visible.filter(h => h.riskStatus === 'at-risk' || h.riskStatus === 'monitor');
+      } else if (state.selectedRiskFilter === 'Intact') {
+        visible = visible.filter(h => h.riskStatus === 'intact');
+      }
+
+      cardsListEl.innerHTML = visible.map(h => {
+        const weightPct = total > 0 ? (h.value / total) * 100 : 0;
+        const borderCls = h.riskStatus === 'at-risk'
+          ? 'border-rose-300/90'
+          : h.riskStatus === 'monitor'
+            ? 'border-amber-300/80'
+            : 'border-zinc-200';
+
+        const statusPill = h.riskStatus === 'at-risk'
+          ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span>Thesis At Risk</span>`
+          : h.riskStatus === 'monitor'
+            ? `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Monitor</span>`
+            : `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>Thesis Intact</span>`;
+
+        const renderPillar = (title, p) => {
+          const isRisk = p.status === 'at-risk';
+          const isMon = p.status === 'monitor';
+          const boxBg = isRisk ? 'bg-rose-50/40 border-rose-200' : isMon ? 'bg-amber-50/40 border-amber-200' : 'bg-[#FAFAFA] border-zinc-200/80';
+          const tag = isRisk
+            ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-800">Flagged</span>'
+            : isMon
+              ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-100 text-amber-800">Monitor</span>'
+              : '<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700">Healthy</span>';
+
+          return `
+            <div class="p-3.5 rounded-xl border ${boxBg}">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-xs font-semibold text-zinc-900">${title}</span>
+                ${tag}
+              </div>
+              <div class="text-[11px] font-mono font-semibold text-zinc-800 mb-1.5 tabular-nums">${p.metric}</div>
+              <p class="text-xs text-zinc-600 leading-relaxed">${p.summary}</p>
+            </div>
+          `;
+        };
+
+        const isEditing = state.editingThesisTicker === h.ticker;
+        const thesisHtml = isEditing
+          ? `
+            <div class="mt-4 p-4 rounded-xl bg-zinc-50 border border-zinc-300 space-y-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] font-medium text-zinc-700 mb-1">Why I Own This</label>
+                  <textarea id="edit-why-${h.ticker}" rows="2" class="w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs focus:outline-none focus:border-zinc-900">${h.whyIOwn}</textarea>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-medium text-zinc-700 mb-1">Exit Trigger Rule</label>
+                  <textarea id="edit-exit-${h.ticker}" rows="2" class="w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs focus:outline-none focus:border-zinc-900">${h.exitTrigger}</textarea>
+                </div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <label class="inline-flex items-center gap-2 text-xs text-zinc-700 cursor-pointer">
+                  <input id="edit-breached-${h.ticker}" type="checkbox" ${h.exitBreached ? 'checked' : ''} class="rounded border-zinc-300 text-zinc-900" />
+                  <span>Mark Exit Trigger Rule as breached</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <button type="button" onclick="cancelEditThesis()" class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-600">Cancel</button>
+                  <button type="button" onclick="saveEditedThesis('${h.ticker}')" class="px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-semibold">Save Thesis</button>
+                </div>
+              </div>
+            </div>
+          `
+          : `
+            <div class="mt-4 p-3.5 rounded-xl bg-[#FAFAFA] border border-zinc-200/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 text-xs">
+                <div>
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block mb-0.5">My Thesis · Why I Own This</span>
+                  <p class="text-zinc-700 leading-relaxed">${h.whyIOwn}</p>
+                </div>
+                <div>
+                  <div class="flex items-center gap-2 mb-0.5">
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Exit Trigger Rule</span>
+                    ${h.exitBreached
+                      ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-rose-600 text-white">Exit Rule Breached</span>'
+                      : '<span class="px-1.5 py-0.2 rounded text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">Rule Intact</span>'
+                    }
+                  </div>
+                  <p class="${h.exitBreached ? 'text-rose-900 font-medium' : 'text-zinc-700'} leading-relaxed">${h.exitTrigger}</p>
+                </div>
+              </div>
+              <button
+                onclick="startEditThesis('${h.ticker}')"
+                class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-medium text-zinc-800 transition-colors shrink-0 self-start lg:self-center"
+              >
+                Edit Thesis
+              </button>
+            </div>
+          `;
+
+        return `
+          <article class="bg-white rounded-xl border ${borderCls} p-5 shadow-2xs">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-100">
+              <div class="flex items-center gap-3 flex-wrap">
+                <button onclick="openHoldingDetailDrawer('${h.ticker}')" class="text-base font-bold text-zinc-900 hover:underline">${h.ticker}</button>
+                <span class="text-sm font-medium text-zinc-700">${h.name}</span>
+                <span class="px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-zinc-100 text-zinc-700 tabular-nums">${weightPct.toFixed(1)}% Weight</span>
+                ${statusPill}
+              </div>
+              <button onclick="openPostEarningsDrawer('${h.ticker}')" class="text-xs font-semibold text-zinc-700 hover:text-zinc-950">Post-Earnings Check →</button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+              ${renderPillar('1. Competitive & Moat Erosion', h.riskPillars.moat)}
+              ${renderPillar('2. Balance Sheet & Debt Stress', h.riskPillars.debt)}
+              ${renderPillar('3. Stagnation & Capital Allocation', h.riskPillars.stagnation)}
+            </div>
+
+            ${thesisHtml}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function startEditThesis(ticker) {
+      state.editingThesisTicker = ticker;
+      renderRiskRadarPage();
+    }
+
+    function cancelEditThesis() {
+      state.editingThesisTicker = null;
+      renderRiskRadarPage();
+    }
+
+    function saveEditedThesis(ticker) {
+      const h = state.holdings.find(item => item.ticker === ticker);
+      if (!h) return;
+      const why = document.getElementById(`edit-why-${ticker}`)?.value.trim();
+      const exit = document.getElementById(`edit-exit-${ticker}`)?.value.trim();
+      const breached = document.getElementById(`edit-breached-${ticker}`)?.checked;
+      if (why) h.whyIOwn = why;
+      if (exit) h.exitTrigger = exit;
+      h.exitBreached = Boolean(breached);
+      state.editingThesisTicker = null;
+      renderAll();
+      showToast(`Saved personal thesis & exit rule for ${ticker}.`);
+    }
+
+    // =========================================================================
+    // TAB 4: OPPORTUNITIES ("QUALITY AT A GOOD PRICE" + REVERSE DCF METER)
+    // =========================================================================
+    function setOppFilter(tag) {
+      state.selectedOppFilter = tag;
+      renderOpportunitiesPage();
+    }
+
+    function renderOpportunitiesPage() {
+      const pillsEl = document.getElementById('opp-filter-pills');
+      const gridEl = document.getElementById('opportunities-grid');
+      const filters = ['All', 'Narrative Shift', 'Model Transition', 'Temporary Headwind'];
+
+      pillsEl.innerHTML = filters.map(f => {
+        const active = state.selectedOppFilter === f;
+        return `
+          <button
+            onclick="setOppFilter('${f}')"
+            class="px-3 py-1.5 rounded-lg text-xs border transition-colors ${active ? 'bg-zinc-900 text-white border-zinc-900 font-semibold' : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100 font-medium'}"
+          >
+            ${f}
+          </button>
+        `;
+      }).join('');
+
+      const list = state.selectedOppFilter === 'All'
+        ? state.opportunities
+        : state.opportunities.filter(o => o.tag === state.selectedOppFilter);
+
+      gridEl.innerHTML = list.map(opp => {
+        const inPort = state.holdings.some(h => h.ticker === opp.ticker);
+        const maxBar = 20;
+        const impliedW = Math.min(100, (opp.impliedFcfGrowth / maxBar) * 100);
+        const histW = Math.min(100, (opp.historicalFcfCagr / maxBar) * 100);
+        const spread = (opp.historicalFcfCagr - opp.impliedFcfGrowth).toFixed(1);
+
+        return `
+          <article class="bg-white rounded-xl border border-zinc-200 p-5 flex flex-col justify-between shadow-2xs hover:border-zinc-300 transition-colors">
+            <div>
+              <div class="flex items-start justify-between gap-3 mb-3">
+                <div>
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-base font-bold text-zinc-900">${opp.ticker}</span>
+                    <span class="text-sm font-medium text-zinc-700">${opp.name}</span>
+                    ${inPort ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">In Portfolio</span>' : ''}
+                  </div>
+                  <p class="text-xs text-zinc-400 mt-0.5">${opp.sector}</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200/70 shrink-0">${opp.tag}</span>
+              </div>
+
+              <!-- Key Quality & Valuation Metrics -->
+              <div class="grid grid-cols-3 gap-2.5 p-3 rounded-xl bg-[#FAFAFA] border border-zinc-200/80 my-3 tabular-nums">
+                <div>
+                  <span class="text-[10px] uppercase tracking-wider text-zinc-400 font-medium block">Fwd P/E (5Y Avg)</span>
+                  <span class="text-sm font-bold font-mono text-zinc-900 mt-0.5 block">${opp.fwdPe} <span class="text-xs font-normal text-zinc-400 line-through">${opp.fiveYrAvgPe}</span></span>
+                </div>
+                <div>
+                  <span class="text-[10px] uppercase tracking-wider text-zinc-400 font-medium block">ROIC</span>
+                  <span class="text-sm font-bold font-mono text-emerald-700 mt-0.5 block">${opp.roic}</span>
+                </div>
+                <div>
+                  <span class="text-[10px] uppercase tracking-wider text-zinc-400 font-medium block">FCF Yield</span>
+                  <span class="text-sm font-bold font-mono text-zinc-900 mt-0.5 block">${opp.fcfYield}</span>
+                </div>
+              </div>
+
+              <!-- Reverse DCF "Expectations Priced-In" Visual Bar -->
+              <div class="p-3 rounded-xl border border-zinc-200/90 bg-white mb-3.5 space-y-2 tabular-nums">
+                <div class="flex items-center justify-between text-[11px]">
+                  <span class="font-semibold text-zinc-800">Expectations Priced-In (Reverse DCF)</span>
+                  <span class="font-mono font-semibold text-emerald-700">+${spread}% Margin of Safety</span>
+                </div>
+                <div class="space-y-1.5 text-[11px]">
+                  <div>
+                    <div class="flex justify-between text-zinc-500 mb-0.5">
+                      <span>Market-Implied 5-Yr FCF Growth</span>
+                      <span class="font-mono font-semibold text-zinc-900">${opp.impliedFcfGrowth.toFixed(1)}% / yr</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
+                      <div style="width:${impliedW}%" class="h-full bg-amber-500 rounded-full"></div>
+                    </div>
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-zinc-500 mb-0.5">
+                      <span>5-Yr Historical FCF CAGR</span>
+                      <span class="font-mono font-semibold text-emerald-700">${opp.historicalFcfCagr.toFixed(1)}% / yr</span>
+                    </div>
+                    <div class="h-1.5 w-full rounded-full bg-zinc-100 overflow-hidden">
+                      <div style="width:${histW}%" class="h-full bg-emerald-600 rounded-full"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <p class="text-xs sm:text-[13px] text-zinc-600 leading-relaxed">${opp.shortReason}</p>
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-zinc-100 flex items-center justify-between">
+              <span class="text-[11px] text-zinc-400">Valuation discount: <strong class="font-mono text-emerald-700 font-semibold">-${Math.round((1 - parseFloat(opp.fwdPe)/parseFloat(opp.fiveYrAvgPe))*100)}%</strong> vs 5Y avg</span>
+              <button
+                onclick="openOpportunityDrawer('${opp.ticker}')"
+                class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium transition-colors"
+              >
+                <span>Read 1-Min Thesis →</span>
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // TAB 5: ALERTS & LIVE HTML EMAIL DIGEST PREVIEW
+    // =========================================================================
+    function toggleAlertRule(id) {
+      const rule = state.alertRules.find(r => r.id === id);
+      if (!rule) return;
+      rule.enabled = !rule.enabled;
+      renderAlertsPage();
+    }
+
+    function renderAlertsPage() {
+      const listEl = document.getElementById('alert-rules-list');
+      const previewEl = document.getElementById('email-digest-preview');
+      const activeCount = state.alertRules.filter(r => r.enabled).length;
+
+      document.getElementById('alerts-active-count-label').textContent = `${activeCount} of ${state.alertRules.length} active`;
+
+      listEl.innerHTML = state.alertRules.map(rule => `
+        <div class="flex items-start justify-between gap-3 p-3 rounded-xl border ${rule.enabled ? 'border-zinc-300 bg-white' : 'border-zinc-200 bg-zinc-50/60'} transition-colors">
+          <div>
+            <div class="text-xs sm:text-[13px] font-semibold text-zinc-900">${rule.title}</div>
+            <div class="text-xs text-zinc-500 mt-0.5 leading-snug">${rule.description}</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked="${rule.enabled}"
+            onclick="toggleAlertRule('${rule.id}')"
+            class="relative inline-flex h-5 w-9 shrink-0 rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none mt-0.5 ${rule.enabled ? 'bg-zinc-900' : 'bg-zinc-200'}"
+          >
+            <span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-2xs transition duration-200 ease-in-out ${rule.enabled ? 'translate-x-4' : 'translate-x-0'}"></span>
+          </button>
+        </div>
+      `).join('');
+
+      const buyZoneOn = state.alertRules.find(r => r.id === 'rule-buy-zone')?.enabled;
+      const riskOn = state.alertRules.find(r => r.id === 'rule-risk-radar')?.enabled;
+      const noiseOn = state.alertRules.find(r => r.id === 'rule-ceo-noise')?.enabled;
+      const driftOn = state.alertRules.find(r => r.id === 'rule-drift')?.enabled;
+      const earningsOn = state.alertRules.find(r => r.id === 'rule-earnings')?.enabled;
+
+      const buyZones = getActiveBuyZoneHoldings();
+      const anyOn = buyZoneOn || riskOn || noiseOn || driftOn || earningsOn;
+
+      previewEl.innerHTML = `
+        <div class="border-b border-zinc-200 pb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-400">Subject Line</div>
+            <div class="font-semibold text-zinc-900 text-xs sm:text-sm mt-0.5">
+              SignalFolio Daily Brief: ${buyZones.length} Buy Zones Active · 1 Risk Alert · 2 CEO Noise Filtered
+            </div>
+          </div>
+          <span class="text-[11px] font-mono text-zinc-400">08:00 AM EST</span>
+        </div>
+
+        ${!anyOn ? `
+          <div class="py-10 text-center text-zinc-400">All trigger rules are currently paused. Enable any switch on the left to preview your digest.</div>
+        ` : `
+          <div class="space-y-2.5 text-xs text-zinc-600 leading-relaxed">
+            ${buyZoneOn ? `
+              <div class="p-3 rounded-xl bg-white border border-emerald-200/90 space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-emerald-900">1. Double-Trigger Buy Zones</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white uppercase">Buy Zone</span>
+                </div>
+                ${buyZones.map(h => `<div class="font-mono text-[11px] text-zinc-700">• <strong>${h.ticker}</strong>: Underweight &amp; Fwd P/E ${h.fwdPe.toFixed(1)}x ≤ ${h.targetPe.toFixed(0)}x target.</div>`).join('')}
+              </div>
+            ` : ''}
+
+            ${riskOn ? `
+              <div class="p-3 rounded-xl bg-white border border-rose-200/90 space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-rose-900">2. Risk Radar Deterioration</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-600 text-white uppercase">Thesis At Risk</span>
+                </div>
+                <div class="text-[11px] text-zinc-700">• <strong>NKE:</strong> Gross margin fell to 43.6% (breaching your 44% exit trigger rule) &amp; 3Y ROIC decayed from 31.4% to 19.1%.</div>
+              </div>
+            ` : ''}
+
+            ${noiseOn ? `
+              <div class="p-3 rounded-xl bg-white border border-violet-200/90 space-y-1">
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-violet-900">3. CEO Drama / Noise Filter</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-violet-100 text-violet-800">0% Fundamental Change</span>
+                </div>
+                <div class="text-[11px] text-zinc-700">• <strong>GOOGL (-3.4%):</strong> Tagged <em>CEO Foot-in-Mouth</em> following podcast quote. Guidance &amp; FCF untouched.</div>
+              </div>
+            ` : ''}
+
+            ${driftOn ? `
+              <div class="p-3 rounded-xl bg-white border border-zinc-200 space-y-1">
+                <span class="font-semibold text-zinc-900 block">4. Allocation Drift Band (±3%)</span>
+                <div class="font-mono text-[11px] text-zinc-600">• <strong>MSFT</strong> reached +4.5% overweight (24.5% vs 20.0% target) — eligible for tax-free Soft Rebalance.</div>
+              </div>
+            ` : ''}
+
+            ${earningsOn ? `
+              <div class="p-3 rounded-xl bg-white border border-zinc-200 space-y-1">
+                <span class="font-semibold text-zinc-900 block">5. Upcoming Earnings Reminder</span>
+                <div class="font-mono text-[11px] text-zinc-600">• <strong>MSFT</strong> Q2 FY27 report on Dec 02 (Consensus EPS: $3.18).</div>
+              </div>
+            ` : ''}
+          </div>
+        `}
+      `;
+    }
+
+    function sendTestDigestToast() {
+      showToast('Test signal digest dispatched to investor@signalfolio.app.');
+    }
+
+    // =========================================================================
+    // INTERACTIVE SLIDE-OVER DRAWER 1: SMART CASH & DCA ROUTER ("Deploy Cash")
+    // =========================================================================
+    function openDeployCashDrawer() {
+      renderDeployCashDrawer();
+      showDrawer();
+    }
+
+    function renderDeployCashDrawer() {
+      const total = getPortfolioTotal();
+      const amount = Math.max(50, Number(state.dcaAmount) || 600);
+
+      // Compute underweight holdings
+      const underweight = state.holdings
+        .map(h => {
+          const actualPct = total > 0 ? (h.value / total) * 100 : 0;
+          const deficitPct = Math.max(0, h.targetPct - actualPct);
+          const inBuyZone = isHoldingInBuyZone(h, total);
+          return { ...h, actualPct, deficitPct, inBuyZone };
+        })
+        .filter(h => h.deficitPct > 0.05);
+
+      // Weighting logic: Prioritize Buy Zones (2x weight) vs Proportional Drift
+      let weightedSum = 0;
+      const scored = underweight.map(h => {
+        const multiplier = (state.dcaStrategy === 'buy-zones' && h.inBuyZone) ? 2.0 : 1.0;
+        const score = h.deficitPct * multiplier;
+        weightedSum += score;
+        return { ...h, score };
+      });
+
+      const newTotal = total + amount;
+      const allocations = scored.map(h => {
+        const dollarAlloc = weightedSum > 0 ? (h.score / weightedSum) * amount : 0;
+        const estShares = dollarAlloc / h.sharePrice;
+        const postPct = ((h.value + dollarAlloc) / newTotal) * 100;
+        return { ...h, dollarAlloc, estShares, postPct };
+      });
+
+      document.getElementById('drawer-header-content').innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="text-lg font-bold text-zinc-900">Smart Cash &amp; DCA Router</span>
+          <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">Zero-Sell Rebalancing</span>
+        </div>
+        <p class="text-xs text-zinc-500 mt-0.5">Routes new payday deposits into underweight holdings to compound without triggering taxes.</p>
+      `;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <!-- Dollar Amount Input + Strategy Toggle -->
+        <div class="p-4 rounded-xl bg-[#FAFAFA] border border-zinc-200 space-y-3.5">
+          <div>
+            <label for="dca-amount-input" class="block text-xs font-semibold text-zinc-800 mb-1.5">Cash Amount to Deploy ($)</label>
+            <div class="flex items-center gap-2">
+              <div class="relative flex-1">
+                <span class="absolute left-3 top-2 text-sm text-zinc-400 font-mono">$</span>
+                <input
+                  id="dca-amount-input"
+                  type="number"
+                  min="50"
+                  step="50"
+                  value="${amount}"
+                  oninput="updateDcaAmount(this.value)"
+                  class="w-full pl-7 pr-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-sm font-mono font-bold text-zinc-900 tabular-nums focus:outline-none focus:border-zinc-900"
+                />
+              </div>
+              <button type="button" onclick="updateDcaAmount(600)" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-mono font-medium">$600</button>
+              <button type="button" onclick="updateDcaAmount(1200)" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-mono font-medium">$1,200</button>
+              <button type="button" onclick="updateDcaAmount(2500)" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-mono font-medium">$2,500</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-zinc-800 mb-1.5">Routing Strategy</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onclick="setDcaStrategy('buy-zones')"
+                class="p-2.5 rounded-lg border text-left transition-all ${state.dcaStrategy === 'buy-zones' ? 'border-zinc-900 bg-white shadow-2xs' : 'border-zinc-200 bg-zinc-50 text-zinc-500'}"
+              >
+                <div class="text-xs font-semibold text-zinc-900">Prioritize Buy Zones</div>
+                <div class="text-[11px] text-zinc-500 mt-0.5">Recommended · Overweights discounted Buy Zones</div>
+              </button>
+              <button
+                type="button"
+                onclick="setDcaStrategy('proportional')"
+                class="p-2.5 rounded-lg border text-left transition-all ${state.dcaStrategy === 'proportional' ? 'border-zinc-900 bg-white shadow-2xs' : 'border-zinc-200 bg-zinc-50 text-zinc-500'}"
+              >
+                <div class="text-xs font-semibold text-zinc-900">Proportional Drift</div>
+                <div class="text-[11px] text-zinc-500 mt-0.5">Splits strictly by target weight deficit %</div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Allocation Breakdown Table -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold text-zinc-900">Recommended Order Split (${allocations.length} Underweight Holdings)</span>
+            <span class="font-mono text-zinc-500 tabular-nums">Total: ${formatCurrency(amount)}</span>
+          </div>
+
+          ${allocations.length === 0
+            ? `<div class="p-4 rounded-xl border border-zinc-200 text-xs text-zinc-500">All holdings are at or above their target weights!</div>`
+            : allocations.map(a => `
+              <div class="p-3.5 rounded-xl border border-zinc-200 bg-white flex items-center justify-between gap-3 tabular-nums">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-sm text-zinc-900">${a.ticker}</span>
+                    ${a.inBuyZone ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-600 text-white">BUY ZONE</span>' : ''}
+                    <span class="text-xs font-mono text-rose-600">-${a.deficitPct.toFixed(1)}% deficit</span>
+                  </div>
+                  <div class="text-xs text-zinc-500 mt-0.5">
+                    Weight: <span class="font-mono">${a.actualPct.toFixed(1)}% → <strong class="text-zinc-900">${a.postPct.toFixed(1)}%</strong></span> (Target ${a.targetPct.toFixed(1)}%)
+                  </div>
+                </div>
+                <div class="text-right">
+                  <div class="text-sm font-bold font-mono text-emerald-700">+${formatCurrency(a.dollarAlloc)}</div>
+                  <div class="text-[11px] font-mono text-zinc-500">~${a.estShares.toFixed(2)} shares @ $${a.sharePrice.toFixed(2)}</div>
+                </div>
+              </div>
+            `).join('')
+          }
+        </div>
+      `;
+
+      document.getElementById('drawer-footer').innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+          <button onclick="closeDrawer()" class="px-3.5 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700 hover:bg-zinc-50">Cancel</button>
+          <button
+            onclick="executeDcaDeployment()"
+            class="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition-colors"
+          >
+            Execute &amp; Log to Journal (${formatCurrency(amount)})
+          </button>
+        </div>
+      `;
+    }
+
+    function updateDcaAmount(val) {
+      const num = parseFloat(val);
+      state.dcaAmount = isNaN(num) ? 0 : Math.max(0, num);
+      renderDeployCashDrawer();
+    }
+
+    function setDcaStrategy(strat) {
+      state.dcaStrategy = strat;
+      renderDeployCashDrawer();
+    }
+
+    function executeDcaDeployment() {
+      const total = getPortfolioTotal();
+      const amount = Math.max(50, Number(state.dcaAmount) || 600);
+
+      const underweight = state.holdings
+        .map(h => {
+          const actualPct = total > 0 ? (h.value / total) * 100 : 0;
+          const deficitPct = Math.max(0, h.targetPct - actualPct);
+          const inBuyZone = isHoldingInBuyZone(h, total);
+          return { ref: h, deficitPct, inBuyZone };
+        })
+        .filter(item => item.deficitPct > 0.05);
+
+      if (underweight.length === 0) {
+        showToast('No underweight holdings available for DCA deployment.');
+        return;
+      }
+
+      let weightedSum = 0;
+      underweight.forEach(item => {
+        item.score = item.deficitPct * ((state.dcaStrategy === 'buy-zones' && item.inBuyZone) ? 2.0 : 1.0);
+        weightedSum += item.score;
+      });
+
+      const summaryParts = [];
+      underweight.forEach(item => {
+        const alloc = (item.score / weightedSum) * amount;
+        item.ref.value = Math.round((item.ref.value + alloc) * 100) / 100;
+        summaryParts.push(`${item.ref.ticker} +${formatCurrency(alloc)}`);
+
+        state.decisionJournal.unshift({
+          id: `dec-${Date.now()}-${item.ref.ticker}`,
+          date: 'Nov 26, 2026',
+          ticker: item.ref.ticker,
+          actionType: 'Buy Zone Deployment',
+          priceAtEntry: formatCurrency(item.ref.sharePrice),
+          fwdPeAtEntry: `${item.ref.fwdPe.toFixed(1)}x`,
+          rationale: `Smart Cash DCA routed ${formatCurrency(alloc)} (${(alloc / item.ref.sharePrice).toFixed(2)} sh) while underweight at ${item.ref.fwdPe.toFixed(1)}x Fwd P/E.`,
+          postMortemLabel: '6M Post-Mortem Scheduled: May 26, 2027 (Tracking vs SPY & QQQ)',
+          postMortemTone: 'zinc'
+        });
+      });
+
+      state.netInvestedCapital += amount;
+      renderAll();
+      closeDrawer();
+      showToast(`Deployed ${formatCurrency(amount)} (${summaryParts.join(', ')}) & logged to Decision Journal.`);
+    }
+
+    // =========================================================================
+    // INTERACTIVE SLIDE-OVER DRAWER 2: TAX-AWARE "SOFT REBALANCE" CALCULATOR
+    // =========================================================================
+    function openSoftRebalanceDrawer() {
+      renderSoftRebalanceDrawer();
+      showDrawer();
+    }
+
+    function renderSoftRebalanceDrawer() {
+      const total = getPortfolioTotal();
+      const monthly = Math.max(100, Number(state.softRebalanceMonthly) || 600);
+
+      // Identify most overweight holding (MSFT at 24.5% vs 20.0% = +4.5% / $2,171.25 excess)
+      const msft = state.holdings.find(h => h.ticker === 'MSFT') || state.holdings[0];
+      const actualPct = total > 0 ? (msft.value / total) * 100 : 0;
+      const excessPct = Math.max(0, actualPct - msft.targetPct);
+      const excessDollars = (excessPct / 100) * total;
+      const estTaxDrag = excessDollars * 0.15; // Estimated 15% long-term cap gains drag on appreciated trim
+
+      // How many months of routing $monthly into underweight holdings dilutes MSFT back to 20.0%
+      const targetTotalNeeded = msft.targetPct > 0 ? (msft.value / (msft.targetPct / 100)) : total;
+      const newCashNeeded = Math.max(0, targetTotalNeeded - total);
+      const monthsToDilute = Math.max(1, Math.ceil(newCashNeeded / monthly));
+
+      document.getElementById('drawer-header-content').innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="text-lg font-bold text-zinc-900">Tax-Aware Soft Rebalance Calculator</span>
+        </div>
+        <p class="text-xs text-zinc-500 mt-0.5">Compare selling winners vs. diluting overweight positions with new payday deposits.</p>
+      `;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <!-- Overweight Position Callout -->
+        <div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200/90 space-y-1.5 tabular-nums">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-amber-950">Primary Overweight Position: <strong>${msft.ticker}</strong></span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-800 border border-amber-300/70">+${excessPct.toFixed(1)}% Overweight</span>
+          </div>
+          <p class="text-xs text-amber-900">
+            Currently <strong>${actualPct.toFixed(1)}%</strong> (${formatCurrency(msft.value)}) vs. <strong>${msft.targetPct.toFixed(1)}%</strong> target — an excess of <strong class="font-mono">${formatCurrency(excessDollars)}</strong>.
+          </p>
+        </div>
+
+        <!-- Side-by-Side Comparison Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 tabular-nums">
+          <!-- Option A: Hard Rebalance (Sell) -->
+          <div class="p-4 rounded-xl border border-zinc-200 bg-white flex flex-col justify-between space-y-3">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase bg-zinc-100 text-zinc-600">Option A · Traditional</span>
+              <h4 class="text-sm font-bold text-zinc-900 mt-2">Hard Rebalance (Sell)</h4>
+              <p class="text-xs text-zinc-500 mt-1 leading-relaxed">
+                Immediately sell <strong class="font-mono text-zinc-800">${formatCurrency(excessDollars)}</strong> of ${msft.ticker} and buy BRK.B / GOOGL.
+              </p>
+            </div>
+            <div class="pt-3 border-t border-zinc-100 space-y-1 text-xs">
+              <div class="flex justify-between">
+                <span class="text-zinc-500">Time to Target:</span>
+                <span class="font-mono font-semibold text-zinc-900">Immediate</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-zinc-500">Est. Cap Gains Tax Drag:</span>
+                <span class="font-mono font-bold text-rose-600">-${formatCurrency(estTaxDrag)}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Option B: Soft Rebalance (Dilute via New Deposits) -->
+          <div class="p-4 rounded-xl border-2 border-emerald-600 bg-emerald-50/20 flex flex-col justify-between space-y-3">
+            <div>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-600 text-white">Option B · Recommended</span>
+              <h4 class="text-sm font-bold text-zinc-900 mt-2">Soft Rebalance (Dilute)</h4>
+              <p class="text-xs text-zinc-600 mt-1 leading-relaxed">
+                Pause ${msft.ticker} contributions and route monthly deposits exclusively into <strong>BRK.B &amp; GOOGL</strong> Buy Zones.
+              </p>
+            </div>
+            <div class="pt-3 border-t border-emerald-200/70 space-y-1 text-xs">
+              <div class="flex justify-between">
+                <span class="text-zinc-600">Time to Dilute:</span>
+                <span class="font-mono font-bold text-zinc-900">~${monthsToDilute} month${monthsToDilute === 1 ? '' : 's'}</span>
+              </div>
+              <div class="flex justify-between">
+                <span class="text-zinc-600">Capital Gains Tax Drag:</span>
+                <span class="font-mono font-bold text-emerald-700">$0.00 (100% Saved)</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Monthly Contribution Simulator -->
+        <div class="p-4 rounded-xl bg-[#FAFAFA] border border-zinc-200 space-y-2 tabular-nums">
+          <div class="flex items-center justify-between text-xs">
+            <label for="soft-monthly-input" class="font-semibold text-zinc-800">Monthly New Cash Contribution</label>
+            <span class="font-mono font-bold text-zinc-900">${formatCurrency(monthly)} / mo</span>
+          </div>
+          <input
+            id="soft-monthly-input"
+            type="range"
+            min="200"
+            max="3000"
+            step="100"
+            value="${monthly}"
+            oninput="updateSoftRebalanceMonthly(this.value)"
+            class="w-full accent-zinc-900 cursor-pointer"
+          />
+          <p class="text-[11px] text-zinc-500">
+            At <strong class="font-mono text-zinc-700">${formatCurrency(monthly)}/mo</strong> routed to underweight holdings, ${msft.ticker} dilutes from ${actualPct.toFixed(1)}% down to ${msft.targetPct.toFixed(1)}% in <strong>~${monthsToDilute} months</strong> without selling a single share.
+          </p>
+        </div>
+      `;
+
+      document.getElementById('drawer-footer').innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+          <button onclick="closeDrawer()" class="px-3.5 py-2 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-700">Close</button>
+          <button
+            onclick="activateSoftRebalancePlan('${msft.ticker}', ${monthsToDilute})"
+            class="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold"
+          >
+            Activate Soft Rebalance Plan
+          </button>
+        </div>
+      `;
+    }
+
+    function updateSoftRebalanceMonthly(val) {
+      state.softRebalanceMonthly = Math.max(100, parseFloat(val) || 600);
+      renderSoftRebalanceDrawer();
+    }
+
+    function activateSoftRebalancePlan(ticker, months) {
+      state.decisionJournal.unshift({
+        id: `dec-${Date.now()}`,
+        date: 'Nov 26, 2026',
+        ticker,
+        actionType: 'Target Rebalance',
+        priceAtEntry: formatCurrency(state.holdings.find(h => h.ticker === ticker)?.sharePrice || 428.50),
+        fwdPeAtEntry: `${state.holdings.find(h => h.ticker === ticker)?.fwdPe.toFixed(1) || '30.8'}x`,
+        rationale: `Initiated tax-free Soft Rebalance: paused ${ticker} buys for ~${months} months while routing new cash to Buy Zones.`,
+        postMortemLabel: '6M Post-Mortem Scheduled: May 26, 2027 (Tracking vs SPY & QQQ)',
+        postMortemTone: 'zinc'
+      });
+      renderDecisionJournal();
+      closeDrawer();
+      showToast(`Activated Soft Rebalance plan (pausing ${ticker} buys for ~${months} mos, $0 tax drag).`);
+    }
+
+    // =========================================================================
+    // INTERACTIVE SLIDE-OVER DRAWER 3: HOLDING DETAIL & REVERSE DCF DRAWER
+    // =========================================================================
+    function openHoldingDetailDrawer(ticker) {
+      const h = state.holdings.find(item => item.ticker === ticker);
+      if (!h) return;
+
+      const total = getPortfolioTotal();
+      const actualPct = total > 0 ? (h.value / total) * 100 : 0;
+      const drift = actualPct - h.targetPct;
+      const inBuyZone = isHoldingInBuyZone(h, total);
+
+      const maxGrowthBar = 20;
+      const impliedW = Math.min(100, (h.impliedFcfGrowth / maxGrowthBar) * 100);
+      const histW = Math.min(100, (h.historicalFcfCagr / maxGrowthBar) * 100);
+      const marginOfSafety = h.historicalFcfCagr - h.impliedFcfGrowth;
+
+      const relatedNews = state.newsItems.filter(n => n.ticker === h.ticker);
+
+      document.getElementById('drawer-header-content').innerHTML = `
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-lg font-bold text-zinc-900">${h.ticker}</span>
+          <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600">${h.sectorDetail}</span>
+          ${inBuyZone ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-600 text-white">BUY ZONE</span>' : ''}
+        </div>
+        <p class="text-xs text-zinc-500 mt-0.5">${h.name} · ${formatCurrency(h.sharePrice)} / share</p>
+      `;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <!-- Position Allocation & Valuation Summary -->
+        <div class="p-4 rounded-xl bg-[#FAFAFA] border border-zinc-200 space-y-3 tabular-nums">
+          <div class="flex items-center justify-between">
+            <span class="text-xs text-zinc-500">Current Position Value</span>
+            <span class="text-base font-bold font-mono text-zinc-900">${formatCurrency(h.value)}</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-200/80 text-xs">
+            <div>
+              <span class="text-zinc-400 block text-[11px]">Actual / Target</span>
+              <span class="font-mono font-semibold text-zinc-900 text-sm">${actualPct.toFixed(1)}% / ${h.targetPct.toFixed(1)}%</span>
+            </div>
+            <div>
+              <span class="text-zinc-400 block text-[11px]">Weight Drift</span>
+              <span class="font-mono font-semibold text-sm ${drift < -0.2 ? 'text-rose-600' : drift > 0.2 ? 'text-amber-600' : 'text-emerald-600'}">${formatSignedPct(drift)}</span>
+            </div>
+            <div>
+              <span class="text-zinc-400 block text-[11px]">Fwd P/E vs Target</span>
+              <span class="font-mono font-semibold text-sm ${h.fwdPe <= h.targetPe ? 'text-emerald-700' : 'text-zinc-900'}">${h.fwdPe.toFixed(1)}x / ≤${h.targetPe.toFixed(0)}x</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Reverse DCF "Expectations Priced-In" Meter -->
+        <div class="p-4 rounded-xl border border-zinc-200 bg-white space-y-2.5 tabular-nums">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-900">Expectations Priced-In (Reverse DCF)</h4>
+            <span class="text-xs font-mono font-semibold ${marginOfSafety >= 0 ? 'text-emerald-700' : 'text-amber-700'}">
+              ${marginOfSafety >= 0 ? `+${marginOfSafety.toFixed(1)}% Margin of Safety` : `${marginOfSafety.toFixed(1)}% Premium Priced-In`}
+            </span>
+          </div>
+
+          <div class="space-y-2 text-xs">
+            <div>
+              <div class="flex justify-between text-zinc-600 mb-1">
+                <span>Market-Implied 5-Yr FCF Growth</span>
+                <span class="font-mono font-bold text-zinc-900">${h.impliedFcfGrowth.toFixed(1)}% / yr</span>
+              </div>
+              <div class="h-2 w-full rounded-full bg-zinc-100 overflow-hidden">
+                <div style="width:${impliedW}%" class="h-full bg-amber-500 rounded-full"></div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-zinc-600 mb-1">
+                <span>5-Yr Historical FCF CAGR</span>
+                <span class="font-mono font-bold text-emerald-700">${h.historicalFcfCagr.toFixed(1)}% / yr</span>
+              </div>
+              <div class="h-2 w-full rounded-full bg-zinc-100 overflow-hidden">
+                <div style="width:${histW}%" class="h-full bg-emerald-600 rounded-full"></div>
+              </div>
+            </div>
+          </div>
+          <p class="text-[11px] text-zinc-500 leading-relaxed">
+            ${marginOfSafety >= 0
+              ? `At ${h.fwdPe.toFixed(1)}x Fwd P/E, the market only prices in ${h.impliedFcfGrowth.toFixed(1)}% annual FCF growth vs. ${h.historicalFcfCagr.toFixed(1)}% historical compounding.`
+              : `Current ${h.fwdPe.toFixed(1)}x multiple embeds ${h.impliedFcfGrowth.toFixed(1)}% annual FCF growth, above its ${h.historicalFcfCagr.toFixed(1)}% 5-year pace.`
+            }
+          </p>
+        </div>
+
+        <!-- Quality Metrics -->
+        <div class="grid grid-cols-3 gap-2.5 text-xs tabular-nums">
+          <div class="p-3 rounded-xl border border-zinc-200">
+            <span class="text-zinc-400 block text-[11px]">Fwd P/E</span>
+            <span class="text-sm font-bold font-mono text-zinc-900 mt-0.5 block">${h.fwdPe.toFixed(1)}x</span>
+          </div>
+          <div class="p-3 rounded-xl border border-zinc-200">
+            <span class="text-zinc-400 block text-[11px]">ROIC</span>
+            <span class="text-sm font-bold font-mono text-emerald-700 mt-0.5 block">${h.roic}</span>
+          </div>
+          <div class="p-3 rounded-xl border border-zinc-200">
+            <span class="text-zinc-400 block text-[11px]">FCF Yield</span>
+            <span class="text-sm font-bold font-mono text-zinc-900 mt-0.5 block">${h.fcfYield}</span>
+          </div>
+        </div>
+
+        <!-- Recent News with Noise vs Signal Tag -->
+        ${relatedNews.length > 0 ? `
+          <div class="p-3.5 rounded-xl border border-zinc-200 bg-white space-y-2">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Latest News &amp; Noise/Signal Check</h4>
+            ${relatedNews.map(n => `
+              <div class="text-xs space-y-1">
+                <span class="inline-block px-2 py-0.5 rounded text-[10px] font-semibold ${n.category === 'Drama / Noise' ? 'bg-violet-50 text-violet-800 border border-violet-200' : 'bg-zinc-100 text-zinc-700'}">${n.badgeLabel}</span>
+                <p class="font-medium text-zinc-800">${n.headline}</p>
+                <p class="text-zinc-500">${n.realityCheck}</p>
+              </div>
+            `).join('')}
+          </div>
+        ` : ''}
+
+        <!-- Personal Exit Trigger Rule -->
+        <div class="p-3.5 rounded-xl border border-zinc-200 bg-[#FAFAFA] space-y-1.5 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">Personal Exit Trigger Rule</span>
+            <button onclick="closeDrawer(); switchTab('risk-radar');" class="text-[11px] font-semibold text-zinc-800 hover:underline">Open in Risk Radar →</button>
+          </div>
+          <p class="${h.exitBreached ? 'text-rose-700 font-semibold' : 'text-zinc-700'} leading-relaxed">${h.exitTrigger}</p>
+        </div>
+      `;
+
+      document.getElementById('drawer-footer').innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+          ${inBuyZone
+            ? `<button onclick="openDeployCashDrawer()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Route Cash to ${h.ticker} Buy Zone</button>`
+            : `<button onclick="removeHolding('${h.ticker}')" class="px-3 py-2 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50">Remove Position</button>`
+          }
+          <button onclick="closeDrawer()" class="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium">Done</button>
+        </div>
+      `;
+
+      showDrawer();
+    }
+
+    // Post-Earnings Full Scorecard Drawer
+    function openPostEarningsDrawer(ticker) {
+      const h = state.holdings.find(item => item.ticker === ticker);
+      if (!h) return;
+      const pe = h.postEarnings;
+
+      document.getElementById('drawer-header-content').innerHTML = `
+        <span class="text-lg font-bold text-zinc-900">${h.ticker} — Post-Earnings Thesis Check</span>
+        <p class="text-xs text-zinc-500 mt-0.5">${h.name} · ${pe.quarter}</p>
+      `;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="p-4 rounded-xl border ${pe.verdictTone === 'at-risk' ? 'border-rose-200 bg-rose-50/40' : pe.verdictTone === 'monitor' ? 'border-amber-200 bg-amber-50/40' : 'border-emerald-200 bg-emerald-50/40'}">
+          <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block">Quarterly Audit Verdict</span>
+          <span class="text-base font-bold text-zinc-900 mt-0.5 block">${pe.verdict}</span>
+        </div>
+
+        <div class="space-y-3 text-xs sm:text-[13px]">
+          <div class="p-4 rounded-xl border border-zinc-200 bg-white">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-900 mb-1">1. Cash Flow &amp; Revenue vs. Expectations</h4>
+            <p class="text-zinc-600 leading-relaxed">${pe.cashFlowAndRev}</p>
+          </div>
+          <div class="p-4 rounded-xl border border-zinc-200 bg-white">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-900 mb-1">2. Margin &amp; Moat Health</h4>
+            <p class="text-zinc-600 leading-relaxed">${pe.marginAndMoat}</p>
+          </div>
+          <div class="p-4 rounded-xl border border-zinc-200 bg-white">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-900 mb-1">3. New Red Flags from Management Guidance</h4>
+            <p class="text-zinc-600 leading-relaxed">${pe.guidanceFlags}</p>
+          </div>
+        </div>
+      `;
+
+      document.getElementById('drawer-footer').innerHTML = `
+        <div class="flex items-center justify-end">
+          <button onclick="closeDrawer()" class="px-4 py-2 rounded-lg bg-zinc-900 text-white text-xs font-medium">Close</button>
+        </div>
+      `;
+
+      showDrawer();
+    }
+
+    // Opportunity 1-Min Thesis Drawer
+    function openOpportunityDrawer(ticker) {
+      const opp = state.opportunities.find(o => o.ticker === ticker);
+      if (!opp) return;
+      const alreadyOwned = state.holdings.some(h => h.ticker === opp.ticker);
+
+      document.getElementById('drawer-header-content').innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="text-lg font-bold text-zinc-900">${opp.ticker}</span>
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200">${opp.tag}</span>
+        </div>
+        <p class="text-xs text-zinc-500 mt-0.5">${opp.name} · ${opp.sector}</p>
+      `;
+
+      document.getElementById('drawer-body').innerHTML = `
+        <div class="grid grid-cols-3 gap-2.5 p-3.5 rounded-xl bg-[#FAFAFA] border border-zinc-200 tabular-nums">
+          <div>
+            <span class="text-[10px] uppercase tracking-wider text-zinc-400 block">Fwd P/E (5Y Avg)</span>
+            <span class="text-sm font-bold font-mono text-zinc-900 mt-0.5 block">${opp.fwdPe} <span class="text-xs font-normal text-zinc-400">(${opp.fiveYrAvgPe})</span></span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase tracking-wider text-zinc-400 block">ROIC</span>
+            <span class="text-sm font-bold font-mono text-emerald-700 mt-0.5 block">${opp.roic}</span>
+          </div>
+          <div>
+            <span class="text-[10px] uppercase tracking-wider text-zinc-400 block">Reverse DCF Margin</span>
+            <span class="text-sm font-bold font-mono text-emerald-700 mt-0.5 block">+${(opp.historicalFcfCagr - opp.impliedFcfGrowth).toFixed(1)}%</span>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <section class="p-4 rounded-xl border border-zinc-200 bg-white">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-900 mb-1">1. Business Quality &amp; Moat</h4>
+            <p class="text-xs sm:text-[13px] text-zinc-600 leading-relaxed">${opp.moatSection}</p>
+          </section>
+          <section class="p-4 rounded-xl border border-emerald-200/80 bg-emerald-50/30">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-emerald-900 mb-1">2. Why It's Cheap (${opp.tag})</h4>
+            <p class="text-xs sm:text-[13px] text-zinc-700 leading-relaxed">${opp.cheapReasonSection}</p>
+          </section>
+          <section class="p-4 rounded-xl border border-zinc-200 bg-white">
+            <h4 class="text-xs font-semibold uppercase tracking-wider text-zinc-900 mb-1">3. Key Risks to Monitor</h4>
+            <p class="text-xs sm:text-[13px] text-zinc-600 leading-relaxed">${opp.risksSection}</p>
+          </section>
+        </div>
+      `;
+
+      document.getElementById('drawer-footer').innerHTML = alreadyOwned
+        ? `<div class="flex items-center justify-between"><span class="text-xs font-medium text-emerald-700">✓ Active in your portfolio</span><button onclick="closeDrawer(); switchTab('dashboard');" class="px-4 py-2 rounded-lg bg-zinc-900 text-white text-xs font-medium">View Dashboard</button></div>`
+        : `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs">
+              <label class="text-zinc-500">Buy ($):</label>
+              <input id="opp-buy-amt" type="number" value="4000" min="100" step="100" class="w-24 px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-mono font-semibold" />
+              <label class="text-zinc-500">Target %:</label>
+              <input id="opp-buy-target" type="number" value="8" min="1" max="50" class="w-16 px-2 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-mono font-semibold" />
+            </div>
+            <button onclick="addOpportunityToPortfolio('${opp.ticker}')" class="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold">+ Add to My Portfolio</button>
+          </div>
+        `;
+
+      showDrawer();
+    }
+
+    function addOpportunityToPortfolio(ticker) {
+      const opp = state.opportunities.find(o => o.ticker === ticker);
+      if (!opp) return;
+      const amt = Math.max(50, parseFloat(document.getElementById('opp-buy-amt')?.value || '4000'));
+      const target = Math.max(1, Math.min(100, parseFloat(document.getElementById('opp-buy-target')?.value || '8')));
+
+      state.holdings.push({
+        ticker: opp.ticker,
+        name: opp.name,
+        sharePrice: 315.00,
+        sectorGroup: opp.sectorGroup || 'Technology',
+        sectorDetail: opp.sector,
+        value: amt,
+        targetPct: target,
+        fwdPe: opp.fwdPeNum,
+        targetPe: Math.round((opp.fwdPeNum + 1.5) * 10) / 10,
+        roic: opp.roic,
+        fcfYield: opp.fcfYield,
+        impliedFcfGrowth: opp.impliedFcfGrowth,
+        historicalFcfCagr: opp.historicalFcfCagr,
+        geoMix: { na: 55, eu: 25, apac: 20 },
+        macroExposures: { enterpriseItAds: 60, consumerSpend: 40, ratesFinancials: 0 },
+        riskStatus: 'intact',
+        riskPillLabel: 'Thesis Intact',
+        riskPillars: {
+          moat: { status: 'healthy', metric: `ROIC: ${opp.roic}`, summary: opp.moatSection },
+          debt: { status: 'healthy', metric: `FCF Yield: ${opp.fcfYield}`, summary: 'Conservative net leverage backed by strong cash generation.' },
+          stagnation: { status: 'healthy', metric: `Implied FCF Growth: ${opp.impliedFcfGrowth}%`, summary: opp.shortReason }
+        },
+        whyIOwn: opp.shortReason,
+        exitTrigger: `Sell if ROIC drops below 15% or core competitive moat deteriorates.`,
+        exitBreached: false,
+        postEarnings: {
+          quarter: 'Latest Quarter (Baseline)',
+          verdict: 'Thesis Intact',
+          verdictTone: 'healthy',
+          cashFlowAndRev: `FCF yield at ${opp.fcfYield} with resilient recurring revenue.`,
+          marginAndMoat: `ROIC holding at ${opp.roic}.`,
+          guidanceFlags: opp.risksSection
+        }
+      });
+
+      state.netInvestedCapital += amt;
+      state.decisionJournal.unshift({
+        id: `dec-${Date.now()}`,
+        date: 'Nov 26, 2026',
+        ticker: opp.ticker,
+        actionType: 'New Position',
+        priceAtEntry: '$315.00',
+        fwdPeAtEntry: opp.fwdPe,
+        rationale: `Added ${opp.name} from Opportunities at ${opp.fwdPe} Fwd P/E (+${(opp.historicalFcfCagr - opp.impliedFcfGrowth).toFixed(1)}% Reverse DCF margin of safety).`,
+        postMortemLabel: '6M Post-Mortem Scheduled: May 26, 2027 (Tracking vs SPY & QQQ)',
+        postMortemTone: 'zinc'
+      });
+
+      renderAll();
+      closeDrawer();
+      switchTab('dashboard');
+      showToast(`Added ${opp.ticker} (${formatCurrency(amt)}) to Dashboard, Risk Radar & Decision Journal.`);
+    }
+
+    function removeHolding(ticker) {
+      if (state.holdings.length <= 1) {
+        showToast('At least one holding must remain in your portfolio.');
+        return;
+      }
+      state.holdings = state.holdings.filter(h => h.ticker !== ticker);
+      renderAll();
+      closeDrawer();
+      showToast(`Removed ${ticker} from your portfolio.`);
+    }
+
+    function showDrawer() {
+      document.getElementById('drawer-backdrop').classList.remove('hidden');
+      document.getElementById('slide-over-drawer').classList.remove('hidden');
+      document.getElementById('slide-over-drawer').setAttribute('aria-hidden', 'false');
+    }
+
+    function closeDrawer() {
+      document.getElementById('drawer-backdrop').classList.add('hidden');
+      document.getElementById('slide-over-drawer').classList.add('hidden');
+      document.getElementById('slide-over-drawer').setAttribute('aria-hidden', 'true');
+    }
+
+    // Add Position Modal
+    function openAddPositionModal() {
+      document.getElementById('add-form-error').classList.add('hidden');
+      document.getElementById('add-position-form').reset();
+      document.getElementById('add-modal-backdrop').classList.remove('hidden');
+    }
+
+    function closeAddPositionModal(event) {
+      if (event && event.target !== document.getElementById('add-modal-backdrop')) return;
+      document.getElementById('add-modal-backdrop').classList.add('hidden');
+    }
+
+    function handleAddPositionSubmit(event) {
+      event.preventDefault();
+      const ticker = document.getElementById('input-ticker').value.trim().toUpperCase();
+      const name = document.getElementById('input-name').value.trim();
+      const value = parseFloat(document.getElementById('input-value').value);
+      const targetPct = parseFloat(document.getElementById('input-target').value);
+      const targetPe = parseFloat(document.getElementById('input-buy-zone').value);
+      const errorBox = document.getElementById('add-form-error');
+
+      if (!ticker || !name || isNaN(value) || value <= 0 || isNaN(targetPct) || targetPct <= 0) {
+        errorBox.textContent = 'Please provide valid values for all fields.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
+      const existing = state.holdings.find(h => h.ticker === ticker);
+      if (existing) {
+        existing.value += value;
+        existing.targetPct = targetPct;
+        existing.targetPe = isNaN(targetPe) ? existing.targetPe : targetPe;
+      } else {
+        state.holdings.push({
+          ticker,
+          name,
+          sharePrice: 150.00,
+          sectorGroup: 'Technology',
+          sectorDetail: 'Core Equities',
+          value,
+          targetPct,
+          fwdPe: 20.5,
+          targetPe: isNaN(targetPe) ? 22.0 : targetPe,
+          roic: '21.0%',
+          fcfYield: '4.2%',
+          impliedFcfGrowth: 8.5,
+          historicalFcfCagr: 12.8,
+          geoMix: { na: 60, eu: 22, apac: 18 },
+          macroExposures: { enterpriseItAds: 50, consumerSpend: 50, ratesFinancials: 0 },
+          riskStatus: 'intact',
+          riskPillLabel: 'Thesis Intact',
+          riskPillars: {
+            moat: { status: 'healthy', metric: 'Gross Margin: Stable', summary: 'Durable competitive advantage in core vertical.' },
+            debt: { status: 'healthy', metric: 'Net Debt / FCF: < 1.2x', summary: 'Conservative leverage and strong interest coverage.' },
+            stagnation: { status: 'healthy', metric: 'ROIC: 21.0%', summary: 'Disciplined capital reinvestment.' }
+          },
+          whyIOwn: `Core portfolio holding added at ${targetPct}% target allocation.`,
+          exitTrigger: 'Sell if operating margins compress >250 bps or ROIC drops below 14%.',
+          exitBreached: false,
+          postEarnings: {
+            quarter: 'Latest Quarter (Baseline)',
+            verdict: 'Thesis Intact',
+            verdictTone: 'healthy',
+            cashFlowAndRev: 'Revenue and free cash flow tracking in line with consensus.',
+            marginAndMoat: 'Operating margins stable YoY.',
+            guidanceFlags: 'No new structural red flags reported.'
+          }
+        });
+      }
+
+      state.netInvestedCapital += value;
+      closeAddPositionModal();
+      renderAll();
+      showToast(`Added ${ticker} (${formatCurrency(value)}) to your portfolio.`);
+    }
+
+    // Non-Intrusive Toast Notification
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl bg-zinc-900 text-white text-xs font-medium shadow-lg border border-zinc-800 animate-pop-in';
+      toast.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(4px)';
+        toast.style.transition = 'all 0.2s ease';
+        setTimeout(() => toast.remove(), 220);
+      }, 3200);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeDrawer();
+        closeAddPositionModal();
+      }
+    });
+
+    function renderAll() {
+      renderSummaryStrip();
+      renderAllocationCard();
+      renderConcentrationCard();
+      renderEarningsCard();
+      renderNewsCard();
+      renderPerformancePage();
+      renderRiskRadarPage();
+      renderOpportunitiesPage();
+      renderAlertsPage();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      switchTab('dashboard');
+      renderAll();
+    });
+  </script>
+</body>
+</html>
