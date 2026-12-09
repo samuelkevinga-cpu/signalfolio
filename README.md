@@ -22,6 +22,9 @@ With no `DATABASE_URL`, the server uses an embedded Postgres (PGlite) stored in 
 | `EMAIL_PREVIEW_CODES=0` | Disable preview mode (see below) |
 | `CODE_PEPPER` | Optional secret for hashing verification codes (otherwise generated and stored in the DB) |
 | `PUBLIC_URL` | Base URL used for links in alert emails |
+| `CRON_SECRET` | Enables `POST /cron/alerts` and `POST /cron/screen` with `Authorization: Bearer <secret>` (for cron-job.org / GitHub Actions) |
+| `OPERATOR_NAME`, `CONTACT_EMAIL` | Shown in the Terms and Privacy pages |
+| `DISABLE_SCREEN_SCHEDULER=1` | Turn off the 12-hour Opportunities screen |
 | `SEC_USER_AGENT` | Contact string sent to SEC EDGAR (required by their fair-access policy) |
 | `DISABLE_ALERT_SCHEDULER=1` | Turn off the 30-minute alert job |
 
@@ -29,6 +32,9 @@ With no `DATABASE_URL`, the server uses an embedded Postgres (PGlite) stored in 
 
 - **Auth**: email + password, hashed with scrypt (random 16-byte salt per user). Sessions are random 256-bit tokens in an `HttpOnly`, `SameSite=Lax` (and `Secure` over HTTPS) cookie; only the token's SHA-256 is stored. Sign-in and sign-up are rate-limited per IP, and state-changing requests must be same-origin JSON.
 - **Email verification**: a new account must enter a 6-digit code sent to its address before anything else works. Codes are stored only as an HMAC, expire after 10 minutes, allow 5 attempts, and can be resent after 60 seconds (at most 5 per hour). Until `RESEND_API_KEY` or `SMTP_URL` is set, the server runs in a clearly labelled *preview mode* that shows the code on the verification page instead of emailing it, and alert checks report what *would* be sent.
+- **Global data** (`lib/global.js`): quotes, currency, exchange, 52-week range and P/E from Yahoo Finance; annual fundamentals from SEC EDGAR XBRL (10-K / 20-F / 40-F, us-gaap or ifrs-full) when the symbol is an SEC filer, otherwise Yahoo Finance fundamentals; FX to USD from ECB reference rates (Yahoo FX fallback). Each metric records its source and fiscal-year date; anything not computable is returned as unavailable with a reason. Everything is cached in `market_cache`, and stale cache is served (and labelled) when a source fails.
+- **Risk Radar / Opportunities** (`lib/global.js` `RULES`, `lib/screen.js`): fixed, published thresholds on margin trend, revenue growth, ROIC (ROE for banks), net debt / FCF, interest coverage, drawdown from the 52-week high and earnings multiple vs. the company's own history. Opportunities screens a fixed universe of large index constituents in the US, Mexico, EU, China, Brazil and other markets every 12 hours. Results are rule matches, not recommendations.
+- **Account**: Settings offers a JSON export of all stored data and permanent account deletion (password-confirmed). Terms, Privacy and a not-investment-advice Disclaimer are at `/terms`, `/privacy`, `/disclaimer`.
 - **Ticker search**: ticker fields (settings, Add Position, decision journal) suggest matches by symbol or company name from SEC `company_tickers.json` (cached 7 days), falling back to Yahoo Finance search.
 - **Data**: each account's portfolio is one JSON document in `portfolios`. For the built-in research tickers only the user's own fields (amount, targets, thesis, exit rule) are stored; the dashboard's research content is merged in on load. Edits autosave.
 - **Privacy mode**: the server converts holdings to weights that sum to 100, removes invested capital and share prices, and scrubs any dollar amount from stored text. The UI hides dollar views and replaces any remaining dollar figure with `•••`. Switching back to USD asks for a total value and converts the weights.
@@ -37,4 +43,4 @@ With no `DATABASE_URL`, the server uses an embedded Postgres (PGlite) stored in 
 
 ## Deploy
 
-`render.yaml` defines a free Render web service plus a free Postgres database (Render dashboard → New → Blueprint → this repository). Set `RESEND_API_KEY` (or `SMTP_URL`), `MAIL_FROM` and `PUBLIC_URL` there.
+`render.yaml` defines a free Render web service; use a free Neon Postgres for `DATABASE_URL` (Render's free Postgres expires after 30 days). Set `SMTP_URL` (Gmail app password) or `RESEND_API_KEY`, `MAIL_FROM` and `PUBLIC_URL`. Keep the free service awake and monitored with an UptimeRobot ping to `/healthz`, and trigger `/cron/alerts` and `/cron/screen` from cron-job.org. The full $0 step-by-step guide (hosting, database, email, cron, backups, monitoring, domain, data licensing) is kept with the project docs as `signalfolio-setup-guide.md`.

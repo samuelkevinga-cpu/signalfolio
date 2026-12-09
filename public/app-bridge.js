@@ -3,7 +3,7 @@
 // ticker, and autosaves every change back to the server.
 window.SF = (() => {
   const SF = { mode: 'usd', language: 'en', email: '' };
-  const USER_FIELDS = ['ticker', 'name', 'value', 'targetPct', 'targetPe', 'whyIOwn', 'exitTrigger', 'exitBreached', 'riskStatus'];
+  const USER_FIELDS = ['ticker', 'name', 'value', 'targetPct', 'targetPe', 'whyIOwn', 'exitTrigger', 'exitBreached', 'shares'];
   const SEED_TOTAL = 48250;
   const SEED_INVESTED = 41500;
   let seedByTicker = new Map();
@@ -97,7 +97,12 @@ window.SF = (() => {
     for (const h of state.holdings) {
       const q = quotes[h.ticker];
       if (!q) continue;
-      if (SF.mode === 'usd' && typeof q.price === 'number') h.sharePrice = q.price;
+      if (SF.mode === 'usd' && typeof q.price === 'number') {
+        h.sharePrice = q.price;
+        if (Number(h.shares) > 0) h.value = Math.round(Number(h.shares) * q.price * 100) / 100;
+      }
+      h.currency = q.currency;
+      h.exchange = q.exchange;
       if (typeof q.dailyChangePct === 'number') {
         weighted += q.dailyChangePct * Number(h.value || 0);
         covered += Number(h.value || 0);
@@ -144,6 +149,7 @@ window.SF = (() => {
     if (select) select.value = SF.language;
     window.SFI18N.setTickers([...state.holdings, ...state.opportunities].map((h) => h.ticker));
     window.SFI18N.setLiterals([...state.holdings, ...state.opportunities, ...state.upcomingEarnings].map((h) => h.name || h.company));
+    window.SFResearch?.install(SF.language);
     await window.SFI18N.init(SF.language, { privacy: SF.mode === 'percent' });
     const searchStrings = {
       en: { noMatches: 'No matches', searching: 'Searching…' },
@@ -155,8 +161,11 @@ window.SF = (() => {
 
     lastSaved = JSON.stringify(serialize());
     const originalRenderAll = window.renderAll;
+    const renderWithData = () => { originalRenderAll(); window.SFResearch?.renderSpotlight(); };
+    if (window.SFResearch) window.SFResearch.originalRenderAll = renderWithData;
     window.renderAll = function () {
       originalRenderAll.apply(this, arguments);
+      window.SFResearch?.renderSpotlight();
       scheduleSave();
     };
     ['click', 'input', 'change'].forEach((type) => document.addEventListener(type, scheduleSave, true));
@@ -167,8 +176,9 @@ window.SF = (() => {
 
     api('/api/quotes').then((quotes) => {
       applyQuotes(quotes);
-      originalRenderAll();
+      renderWithData();
     }).catch(() => {});
+    window.SFResearch?.load();
   };
 
   SF.ready = () => document.getElementById('sf-boot-overlay')?.remove();

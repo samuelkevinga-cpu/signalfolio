@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard · SignalFolio</title>
+  <meta name="description" content="SignalFolio portfolio dashboard. Information only, not investment advice." />
+  <meta name="theme-color" content="#18181b" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <!-- Load Inter & JetBrains Mono Typography -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -599,15 +603,14 @@
           <div class="max-w-2xl">
             <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 text-zinc-700 mb-2">
               <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-              <span>Active Holdings Early-Warning System</span>
+              <span id="rr-badge" translate="no">Active Holdings Early-Warning System</span>
             </div>
-            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">Portfolio Risk Radar</h1>
-            <p class="text-xs sm:text-sm text-zinc-500 mt-1 leading-relaxed">
-              Scoped exclusively to your active holdings — auditing competitive moat erosion, debt stress, and capital allocation stagnation against your personal exit rules.
-            </p>
+            <h1 id="rr-title" translate="no" class="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">Portfolio Risk Radar</h1>
+            <p id="rr-intro" translate="no" class="text-xs sm:text-sm text-zinc-500 mt-1 leading-relaxed"></p>
+            <div id="rr-meta" translate="no" class="mt-2"></div>
           </div>
 
-          <div id="risk-filter-pills" class="flex flex-wrap items-center gap-1.5 self-start lg:self-end">
+          <div id="risk-filter-pills" translate="no" class="flex flex-wrap items-center gap-1.5 self-start lg:self-end">
             <!-- Populated dynamically -->
           </div>
         </div>
@@ -627,21 +630,20 @@
           <div class="max-w-2xl">
             <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 text-zinc-700 mb-2">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-              <span>Quantitative Quality + Reverse DCF Expectations Screen</span>
+              <span id="opp-badge" translate="no">Rule-based quality screen</span>
             </div>
-            <h1 class="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">Quality at a Good Price</h1>
-            <p class="text-xs sm:text-sm text-zinc-500 mt-1.5 leading-relaxed">
-              Compounders with <strong class="font-medium text-zinc-700">&gt;18% ROIC</strong> where current valuation prices in significantly lower 5-year FCF growth than historical compounding.
-            </p>
+            <h1 id="opp-title" translate="no" class="text-xl sm:text-2xl font-semibold tracking-tight text-zinc-900">Opportunities</h1>
+            <p id="opp-intro" translate="no" class="text-xs sm:text-sm text-zinc-500 mt-1.5 leading-relaxed"></p>
+            <div id="opp-meta" translate="no" class="mt-2"></div>
           </div>
 
-          <div id="opp-filter-pills" class="flex flex-wrap items-center gap-1.5 self-start lg:self-end">
+          <div id="opp-filter-pills" translate="no" class="flex flex-wrap items-center gap-1.5 self-start lg:self-end">
             <!-- Populated dynamically -->
           </div>
         </div>
       </div>
 
-      <div id="opportunities-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div id="opportunities-grid" translate="no" aria-live="polite" class="grid grid-cols-1 md:grid-cols-2 gap-5">
         <!-- Populated dynamically -->
       </div>
     </section>
@@ -708,6 +710,17 @@
     </section>
 
   </main>
+
+  <footer id="sf-footer" translate="no" class="border-t border-zinc-200 bg-white mt-6">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row gap-2 sm:items-center justify-between text-[11px] text-zinc-500">
+      <p id="sf-footer-note">Information only — not investment advice.</p>
+      <nav aria-label="Legal" class="flex gap-4">
+        <a id="sf-footer-terms" class="hover:text-zinc-900 hover:underline" href="/terms">Terms</a>
+        <a id="sf-footer-privacy" class="hover:text-zinc-900 hover:underline" href="/privacy">Privacy</a>
+        <a id="sf-footer-disclaimer" class="hover:text-zinc-900 hover:underline" href="/disclaimer">Disclaimer</a>
+      </nav>
+    </div>
+  </footer>
 
   <!-- ======================================================================= -->
   <!-- INTERACTIVE SLIDE-OVER DRAWER (DCA Router, Soft Rebalance, Dossier, etc)-->
@@ -801,6 +814,7 @@
   <!-- ======================================================================= -->
   <script src="/public/i18n.js"></script>
   <script src="/public/ticker-search.js"></script>
+  <script src="/public/research.js"></script>
   <script src="/public/app-bridge.js"></script>
   <script>
     // Muted, institutional color palette for the segmented bar

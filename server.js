@@ -7,12 +7,16 @@ import {
   hashPassword, verifyPassword, createSession, userForToken, destroySession,
   normalizeEmail, isValidEmail, rateLimited, SESSION_COOKIE,
 } from "./lib/auth.js";
-import { t, pickLang, langFromHeader, LANGS, LANG_LABELS } from "./lib/i18n.js";
-import { getAlertSettings, evaluateUser, sendTestAlert, startScheduler, EmailNotConfigured } from "./lib/alerts.js";
+import { t, pickLang, langFromHeader, LANGS, LANG_LABELS, fmt } from "./lib/i18n.js";
+import { getAlertSettings, evaluateUser, sendTestAlert, startScheduler, runAllAlerts, EmailNotConfigured } from "./lib/alerts.js";
+import { timingSafeEqual } from "node:crypto";
 import { getPriceHistory } from "./lib/market.js";
 import { mailProvider } from "./lib/mailer.js";
 import { issueCode, verifyCode, hasLiveCode, previewMode } from "./lib/verification.js";
 import { searchTickers } from "./lib/tickers.js";
+import { getResearch, evaluateRules, getQuotes, fxToUsd, toYahoo, RULES, SOURCES } from "./lib/global.js";
+import { getScreen, runScreen, startScreenScheduler, regionOf, UNIVERSE } from "./lib/screen.js";
+import { legal, legalDoc, LEGAL_UPDATED } from "./lib/legal.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -59,7 +63,7 @@ function send(res, status, body, headers = {}) {
 }
 const json = (res, status, data, headers = {}) =>
   send(res, status, JSON.stringify(data), { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store", ...headers });
-const html = (res, body, headers = {}) => send(res, 200, body, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", ...headers });
+const html = (res, body, status = 200, headers = {}) => send(res, status, body, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", ...headers });
 const redirect = (res, to, headers = {}) => send(res, 303, "", { location: to, ...headers });
 
 async function readJson(req, limit = 1_000_000) {
@@ -104,11 +108,11 @@ function sanitizePortfolio(input, mode) {
   data.holdings = (Array.isArray(data.holdings) ? data.holdings : [])
     .filter((h) => h && typeof h.ticker === "string" && h.ticker.trim())
     .slice(0, 100)
-    .map((h) => ({ ...h, ticker: h.ticker.trim().toUpperCase().slice(0, 12), value: Math.max(0, Number(h.value) || 0), targetPct: Math.max(0, Math.min(100, Number(h.targetPct) || 0)) }));
+    .map((h) => ({ ...h, ticker: h.ticker.trim().toUpperCase().slice(0, 24), value: Math.max(0, Number(h.value) || 0), targetPct: Math.max(0, Math.min(100, Number(h.targetPct) || 0)) }));
   if (mode === "percent") {
     const total = data.holdings.reduce((s, h) => s + h.value, 0);
     data.holdings = data.holdings.map((h) => {
-      const { sharePrice, ...rest } = h;
+      const { sharePrice, shares, ...rest } = h;
       return { ...rest, value: total > 0 ? Math.round((h.value / total) * 100 * 10000) / 10000 : 0 };
     });
     delete data.netInvestedCapital;
@@ -150,6 +154,7 @@ function layout(lang, title, body, { headerRight = "" } = {}) {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${esc(title)} · SignalFolio</title>
+  ${HEAD_META}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -161,6 +166,7 @@ function layout(lang, title, body, { headerRight = "" } = {}) {
   </script>
 </head>
 <body class="min-h-screen flex flex-col">
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-zinc-900 focus:text-white focus:text-xs">Skip to content</a>
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
     <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
       <a href="/" class="flex items-center gap-2.5">
@@ -172,9 +178,59 @@ function layout(lang, title, body, { headerRight = "" } = {}) {
       <div class="flex items-center gap-2">${headerRight}${langSelect(lang)}</div>
     </div>
   </header>
-  ${body}
+  <div id="main" class="flex-1 flex flex-col">${body}</div>
+  ${siteFooter(lang)}
 </body>
 </html>`;
+}
+
+const HEAD_META = `<meta name="description" content="SignalFolio — portfolio tracking with transparent, data-driven risk and quality screens across US, Mexico, Europe, Brazil and China. Information only, not investment advice." />
+  <meta name="theme-color" content="#18181b" />
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  <meta property="og:title" content="SignalFolio" />
+  <meta property="og:description" content="Portfolio tracking with transparent, data-driven risk and quality screens." />
+  <meta property="og:type" content="website" />`;
+
+function siteFooter(lang) {
+  const L = legal(lang);
+  return `<footer class="border-t border-zinc-200 bg-white">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row gap-2 sm:items-center justify-between text-[11px] text-zinc-500">
+      <p>© ${new Date().getFullYear()} SignalFolio · ${esc(L.footer)}</p>
+      <nav aria-label="Legal" class="flex gap-4">
+        <a class="hover:text-zinc-900 underline-offset-2 hover:underline" href="/terms">${esc(L.links.terms)}</a>
+        <a class="hover:text-zinc-900 underline-offset-2 hover:underline" href="/privacy">${esc(L.links.privacy)}</a>
+        <a class="hover:text-zinc-900 underline-offset-2 hover:underline" href="/disclaimer">${esc(L.links.disclaimer)}</a>
+      </nav>
+    </div>
+  </footer>`;
+}
+
+function legalPage(lang, kind) {
+  const d = legalDoc(lang, kind);
+  const L = legal(lang);
+  return layout(lang, d.title, `
+  <main class="flex-1 px-4 py-10">
+    <article class="max-w-2xl mx-auto bg-white rounded-xl border border-zinc-200 p-6 sm:p-8 shadow-sm">
+      <h1 class="text-2xl font-semibold tracking-tight">${esc(d.title)}</h1>
+      <p class="text-xs text-zinc-500 mt-1">${esc(L.updated)}: ${fmt.date(lang, LEGAL_UPDATED)}</p>
+      ${d.sections.map(([h, p], i) => `<section class="mt-6"><h2 class="text-sm font-semibold text-zinc-900">${i + 1}. ${esc(h)}</h2><p class="text-sm text-zinc-600 leading-relaxed mt-1">${esc(p)}</p></section>`).join("")}
+      <p class="mt-8"><a href="/" class="text-sm font-semibold text-zinc-900 hover:underline">← ${esc(L.back)}</a></p>
+    </article>
+  </main>`);
+}
+
+function errorPage(lang, status) {
+  const L = legal(lang);
+  const nf = status === 404;
+  return layout(lang, nf ? L.notFoundTitle : L.errorTitle, `
+  <main class="flex-1 flex items-center justify-center px-4 py-16">
+    <div class="text-center max-w-sm">
+      <p class="font-mono text-5xl font-bold text-zinc-300">${status}</p>
+      <h1 class="mt-3 text-xl font-semibold tracking-tight">${esc(nf ? L.notFoundTitle : L.errorTitle)}</h1>
+      <p class="mt-1 text-sm text-zinc-500">${esc(nf ? L.notFoundBody : L.errorBody)}</p>
+      <a href="/" class="mt-6 inline-flex px-4 py-2.5 rounded-lg bg-zinc-900 text-white text-sm font-semibold">${esc(L.goHome)}</a>
+    </div>
+  </main>`);
 }
 
 function authPage(lang, kind) {
@@ -308,7 +364,7 @@ function verifyPage(user, cooldownLeft = 0) {
 
 function settingsPage(user, portfolio, alertSettings, onboarding) {
   const lang = user.language;
-  const holdings = (portfolio.holdings?.length ? portfolio.holdings : SEED_HOLDINGS).map((h) => ({ ticker: h.ticker, name: h.name ?? "", value: Number(h.value) || 0, targetPct: Number(h.targetPct) || 0 }));
+  const holdings = (portfolio.holdings?.length ? portfolio.holdings : SEED_HOLDINGS).map((h) => ({ ticker: h.ticker, name: h.name ?? "", value: Number(h.value) || 0, targetPct: Number(h.targetPct) || 0, shares: Number(h.shares) > 0 ? Number(h.shares) : null }));
   const L = (k) => esc(t(lang, k));
   const s = alertSettings;
   const headerRight = onboarding ? "" : `<a href="/app" class="hidden sm:inline-flex h-9 items-center px-3 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800">${L("backToDashboard")}</a>`;
@@ -399,6 +455,24 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
       </div>
     </form>
 
+    ${onboarding ? "" : `<section class="bg-white rounded-xl border border-zinc-200 p-5 shadow-sm" aria-labelledby="your-data-h">
+      <h2 id="your-data-h" class="text-sm font-semibold">${L("yourData")}</h2>
+      <p class="text-xs text-zinc-500 mt-1">${L("yourDataHelp")}</p>
+      <div class="mt-4 flex flex-col sm:flex-row gap-3 sm:items-start">
+        <a id="export-data" href="/api/account/export" download class="inline-flex justify-center h-10 items-center px-4 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 hover:bg-zinc-50">${L("exportData")}</a>
+        <details class="flex-1 rounded-lg border border-rose-200 bg-rose-50/40 px-4 py-2.5">
+          <summary class="cursor-pointer text-xs font-semibold text-rose-700">${L("deleteAccount")}</summary>
+          <form id="delete-form" class="mt-3 space-y-2">
+            <p class="text-xs text-rose-900">${L("deleteWarning")}</p>
+            <label for="delete-password" class="block text-xs font-medium text-zinc-700">${L("deletePassword")}</label>
+            <input id="delete-password" type="password" autocomplete="current-password" required class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm bg-white" />
+            <p id="delete-status" role="alert" class="text-xs text-rose-700"></p>
+            <button id="delete-submit" class="w-full sm:w-auto px-4 py-2 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-semibold">${L("deleteConfirm")}</button>
+          </form>
+        </details>
+      </div>
+    </section>`}
+
     <form method="post" action="/signout" class="pb-6">
       <button class="text-xs font-semibold text-rose-700 hover:underline">${L("signOut")}</button>
     </form>
@@ -407,7 +481,7 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
   <script>
     const S = ${JSON.stringify(strings)};
     const LOCALE = ${JSON.stringify({ en: "en-US", es: "es-ES", pt: "pt-BR" }[lang])};
-    const LBL = ${JSON.stringify({ ticker: t(lang, "ticker"), name: t(lang, "companyName"), valueUsd: t(lang, "valueUsd"), weightPct: t(lang, "weightPct"), targetPct: t(lang, "targetPct"), helpUsd: t(lang, "holdingsHelpUsd"), helpPct: t(lang, "holdingsHelpPct"), searchHint: t(lang, "searchHint") })};
+    const LBL = ${JSON.stringify({ ticker: t(lang, "ticker"), name: t(lang, "companyName"), valueUsd: t(lang, "valueUsd"), weightPct: t(lang, "weightPct"), targetPct: t(lang, "targetPct"), helpUsd: t(lang, "holdingsHelpUsd"), helpPct: t(lang, "holdingsHelpPct"), searchHint: t(lang, "searchHint"), shares: t(lang, "sharesLabel"), sharesHelp: t(lang, "sharesHelp") })};
     const ORIGINAL_MODE = ${JSON.stringify(user.display_mode)};
     const ONBOARDING = ${onboarding ? "true" : "false"};
     let currentMode = ORIGINAL_MODE;
@@ -418,24 +492,56 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
     function renderRows() {
       const box = document.getElementById('holding-rows');
       const unit = currentMode === 'usd' ? LBL.valueUsd : LBL.weightPct;
+      const usd = currentMode === 'usd';
+      const lab = (txt) => \`<label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(txt)}</label>\`;
+      const inputCls = 'w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm';
       box.innerHTML = rows.map((r, i) => \`
         <div class="grid grid-cols-12 gap-2 items-end p-2.5 rounded-lg border border-zinc-100 bg-zinc-50/60">
-          <div class="col-span-4 sm:col-span-2"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(LBL.ticker)}</label>
-            <input data-i="\${i}" data-k="ticker" value="\${e(r.ticker)}" required maxlength="40" placeholder="\${e(LBL.searchHint)}" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm font-mono uppercase placeholder:normal-case placeholder:font-sans placeholder:text-[11px]" /></div>
-          <div class="col-span-8 sm:col-span-4"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(LBL.name)}</label>
-            <input data-i="\${i}" data-k="name" value="\${e(r.name)}" maxlength="80" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm" /></div>
-          <div class="col-span-5 sm:col-span-3"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(unit)}</label>
-            <input data-i="\${i}" data-k="value" type="number" step="0.01" min="0" inputmode="decimal" value="\${r.value}" required class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm font-mono" /></div>
-          <div class="col-span-4 sm:col-span-2"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(LBL.targetPct)}</label>
-            <input data-i="\${i}" data-k="targetPct" type="number" step="0.5" min="0" max="100" inputmode="decimal" value="\${r.targetPct}" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm font-mono" /></div>
-          <div class="col-span-3 sm:col-span-1 text-right"><button type="button" data-remove="\${i}" class="px-2 py-2 text-xs font-semibold text-rose-700 hover:underline">\${e(S.remove)}</button></div>
+          <div class="col-span-4 sm:col-span-2">\${lab(LBL.ticker)}
+            <input data-i="\${i}" data-k="ticker" value="\${e(r.ticker)}" required maxlength="40" aria-label="\${e(LBL.ticker)}" placeholder="\${e(LBL.searchHint)}" class="\${inputCls} font-mono uppercase placeholder:normal-case placeholder:font-sans placeholder:text-[11px]" /></div>
+          <div class="col-span-8 \${usd ? 'sm:col-span-3' : 'sm:col-span-4'}">\${lab(LBL.name)}
+            <input data-i="\${i}" data-k="name" value="\${e(r.name)}" maxlength="80" aria-label="\${e(LBL.name)}" class="\${inputCls}" /></div>
+          \${usd ? \`<div class="col-span-4 sm:col-span-2">\${lab(LBL.shares)}
+            <input data-i="\${i}" data-k="shares" type="number" step="any" min="0" inputmode="decimal" value="\${r.shares ?? ''}" aria-label="\${e(LBL.shares)}" class="\${inputCls} font-mono" /></div>\` : ''}
+          <div class="\${usd ? 'col-span-4' : 'col-span-5'} sm:col-span-2">\${lab(unit)}
+            <input data-i="\${i}" data-k="value" type="number" step="0.01" min="0" inputmode="decimal" value="\${r.value}" required aria-label="\${e(unit)}" class="\${inputCls} font-mono" /></div>
+          <div class="col-span-4 sm:col-span-2">\${lab(LBL.targetPct)}
+            <input data-i="\${i}" data-k="targetPct" type="number" step="0.5" min="0" max="100" inputmode="decimal" value="\${r.targetPct}" aria-label="\${e(LBL.targetPct)}" class="\${inputCls} font-mono" /></div>
+          <div class="\${usd ? 'col-span-12' : 'col-span-3'} sm:col-span-1 text-right"><button type="button" data-remove="\${i}" class="px-2 py-2 text-xs font-semibold text-rose-700 hover:underline">\${e(S.remove)}</button></div>
+          <p data-quote="\${i}" class="col-span-12 -mt-1 text-[11px] text-zinc-500 tabular-nums min-h-[1em]" aria-live="polite"></p>
         </div>\`).join('');
+      rows.forEach((r, i) => loadQuote(i));
       document.getElementById('holdings-help').textContent = currentMode === 'usd' ? LBL.helpUsd : LBL.helpPct;
       box.querySelectorAll('input[data-k=ticker]').forEach((inp) => {
         const nameInput = box.querySelector(\`input[data-k=name][data-i="\${inp.dataset.i}"]\`);
         window.SFTicker.attach(inp, { nameInput, strings: { noMatches: S.searchNoMatches, searching: S.searching } });
       });
       updateSum();
+    }
+    const quoteCache = {};
+    async function loadQuote(i) {
+      const r = rows[i];
+      const el = document.querySelector(\`[data-quote="\${i}"]\`);
+      const sym = String(r?.ticker || '').trim().toUpperCase();
+      if (!el || !sym) return;
+      try {
+        quoteCache[sym] ??= fetch('/api/symbol?s=' + encodeURIComponent(sym)).then((res) => (res.ok ? res.json() : null));
+        const q = await quoteCache[sym];
+        if (!q || q.found === false || rows[i]?.ticker?.toUpperCase() !== sym) { el.textContent = ''; return; }
+        r.quote = q;
+        const parts = [q.exchange, q.currency].filter(Boolean);
+        if (q.price != null) parts.push(new Intl.NumberFormat(LOCALE, { style: 'currency', currency: q.currency || 'USD' }).format(q.price));
+        if (q.priceUsd != null && q.currency !== 'USD') parts.push('≈ ' + new Intl.NumberFormat(LOCALE, { style: 'currency', currency: 'USD' }).format(q.priceUsd) + (q.fx?.source ? ' (' + q.fx.source + (q.fx.asOf ? ' ' + q.fx.asOf : '') + ')' : ''));
+        el.textContent = parts.join(' · ');
+        applyShares(i);
+      } catch { el.textContent = ''; }
+    }
+    function applyShares(i) {
+      const r = rows[i];
+      if (currentMode !== 'usd' || !(Number(r.shares) > 0) || r.quote?.priceUsd == null) return;
+      r.value = Math.round(Number(r.shares) * r.quote.priceUsd * 100) / 100;
+      const inp = document.querySelector(\`input[data-k=value][data-i="\${i}"]\`);
+      if (inp && document.activeElement !== inp) inp.value = r.value;
     }
     function updateSum() {
       const total = rows.reduce((s, r) => s + (Number(r.value) || 0), 0);
@@ -444,6 +550,8 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
     document.getElementById('holding-rows').addEventListener('input', (ev) => {
       const el = ev.target; if (!el.dataset.k) return;
       rows[el.dataset.i][el.dataset.k] = el.dataset.k === 'ticker' ? el.value.trim().toUpperCase() : el.dataset.k === 'name' ? el.value : Number(el.value);
+      if (el.dataset.k === 'ticker') { clearTimeout(el._qt); el._qt = setTimeout(() => loadQuote(Number(el.dataset.i)), 400); }
+      if (el.dataset.k === 'shares') applyShares(Number(el.dataset.i));
       updateSum();
     });
     document.getElementById('holding-rows').addEventListener('click', (ev) => {
@@ -475,7 +583,7 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
       ev.preventDefault();
       const status = document.getElementById('portfolio-status');
       status.textContent = S.sending;
-      let out = rows.filter((r) => String(r.ticker).trim()).map((r) => ({ ...r }));
+      let out = rows.filter((r) => String(r.ticker).trim()).map(({ quote, ...r }) => (currentMode === 'usd' ? r : { ...r, shares: null }));
       if (currentMode === 'usd' && ORIGINAL_MODE === 'percent') {
         const total = Number(document.getElementById('total-conv').value);
         if (!(total > 0)) { status.textContent = S.errGeneric; document.getElementById('total-conv').focus(); return; }
@@ -487,6 +595,16 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
         status.textContent = S.saved;
         location.href = ONBOARDING ? '/app' : '/settings?saved=1';
       } catch (err) { status.textContent = S.errGeneric; }
+    });
+
+    document.getElementById('delete-form')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const st = document.getElementById('delete-status');
+      st.textContent = '';
+      try {
+        const data = await post('/api/account/delete', { password: document.getElementById('delete-password').value });
+        location.href = data.redirect;
+      } catch (err) { st.textContent = err.data?.message || S.errGeneric; }
     });
 
     const alertBody = () => ({
@@ -541,10 +659,10 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
 // ---------------------------------------------------------------------------
 // Routing
 // ---------------------------------------------------------------------------
-async function serveFile(res, path, type) {
+async function serveFile(res, path, type, cacheControl = "no-cache") {
   try {
     const body = await readFile(path);
-    send(res, 200, body, { "content-type": type, "cache-control": "no-cache" });
+    send(res, 200, body, { "content-type": type, "cache-control": cacheControl });
   } catch {
     send(res, 404, "Not found", { "content-type": "text/plain" });
   }
@@ -561,6 +679,24 @@ async function handle(req, res) {
   if (method !== "GET" && method !== "HEAD" && !sameOrigin(req)) return json(res, 403, { error: "bad_origin" });
 
   if (method === "GET" && path === "/healthz") return json(res, 200, { ok: true });
+  if (method === "GET" && (path === "/favicon.svg" || path === "/favicon.ico")) {
+    return serveFile(res, join(ROOT, "public", "favicon.svg"), "image/svg+xml", "public, max-age=86400");
+  }
+  if (method === "GET" && path === "/robots.txt") {
+    return send(res, 200, "User-agent: *\nAllow: /signin\nAllow: /signup\nAllow: /terms\nAllow: /privacy\nAllow: /disclaimer\nDisallow: /api/\nDisallow: /app\n", { "content-type": "text/plain" });
+  }
+  if (method === "POST" && (path === "/cron/alerts" || path === "/cron/screen")) {
+    const secret = process.env.CRON_SECRET || "";
+    const given = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
+    const ok = secret.length >= 16 && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret));
+    if (!ok) return json(res, 401, { error: "unauthorized" });
+    if (path === "/cron/alerts") return json(res, 200, { evaluatedUsers: await runAllAlerts() });
+    runScreen().catch((err) => console.error("screen failed:", err.message));
+    return json(res, 202, { started: true });
+  }
+  if (method === "GET" && (path === "/terms" || path === "/privacy" || path === "/disclaimer")) {
+    return html(res, legalPage(lang, path.slice(1)));
+  }
   const home = (u) => (!u.email_verified ? "/verify" : u.onboarded ? "/app" : "/onboarding");
   if (method === "GET" && path === "/") return redirect(res, user ? home(user) : "/signin");
   if (method === "GET" && (path === "/signin" || path === "/signup")) {
@@ -625,6 +761,7 @@ async function handle(req, res) {
   // Everything below requires a session.
   if (!user) {
     if (path.startsWith("/api/")) return json(res, 401, { error: "unauthorized" });
+    if (!["/app", "/onboarding", "/settings", "/verify"].includes(path)) return html(res, errorPage(lang, 404), 404);
     return redirect(res, "/signin");
   }
 
@@ -698,8 +835,18 @@ async function handle(req, res) {
     const holdings = (Array.isArray(body.holdings) ? body.holdings : []).map((r) => {
       const ticker = String(r.ticker ?? "").trim().toUpperCase();
       const prev = byTicker.get(ticker) ?? {};
-      return { ...prev, ticker, name: String(r.name ?? prev.name ?? "").slice(0, 80) || undefined, value: Number(r.value) || 0, targetPct: Number(r.targetPct) || 0 };
+      const shares = Number(r.shares) > 0 ? Number(r.shares) : undefined;
+      return { ...prev, ticker, name: String(r.name ?? prev.name ?? "").slice(0, 80) || undefined, value: Number(r.value) || 0, targetPct: Number(r.targetPct) || 0, shares };
     }).filter((h) => h.ticker);
+    if (mode === "usd") {
+      const withShares = holdings.filter((h) => h.shares);
+      const quotes = withShares.length ? await getQuotes(withShares.map((h) => h.ticker)).catch(() => ({})) : {};
+      for (const h of withShares) {
+        const q = quotes[toYahoo(h.ticker)];
+        const fx = q ? await fxToUsd(q.currency).catch(() => null) : null;
+        if (q?.price && fx) h.value = Math.round(h.shares * q.price * fx.rate * 100) / 100;
+      }
+    }
     if (!holdings.length) return json(res, 400, { error: "no_holdings" });
     const next = { ...existing, holdings };
     if (mode === "usd") {
@@ -720,19 +867,95 @@ async function handle(req, res) {
 
   if (method === "GET" && path === "/api/quotes") {
     const portfolio = await loadPortfolio(user.id);
-    const tickers = (portfolio.holdings ?? []).map((h) => h.ticker).slice(0, 30);
+    const tickers = (portfolio.holdings ?? []).map((h) => h.ticker).slice(0, 40);
+    const quotes = await getQuotes(tickers).catch(() => ({}));
     const out = {};
-    await Promise.all(tickers.map(async (ticker) => {
-      try {
-        const hist = await getPriceHistory(ticker);
-        const last = hist.price;
-        const prev = hist.points.at(-2)?.close;
-        out[ticker] = { dailyChangePct: prev ? ((last / prev) - 1) * 100 : null, asOf: hist.points.at(-1)?.date, ...(user.display_mode === "usd" ? { price: last } : {}) };
-      } catch {
-        out[ticker] = null;
-      }
-    }));
+    for (const ticker of tickers) {
+      const q = quotes[toYahoo(ticker)];
+      if (!q) { out[ticker] = null; continue; }
+      const fx = await fxToUsd(q.currency).catch(() => null);
+      out[ticker] = {
+        dailyChangePct: q.changePct,
+        asOf: q.marketTime,
+        currency: q.currency,
+        exchange: q.exchange,
+        stale: Boolean(q.stale),
+        ...(user.display_mode === "usd" ? { price: q.price != null && fx ? q.price * fx.rate : null, localPrice: q.price, fx } : {}),
+      };
+    }
     return json(res, 200, out);
+  }
+
+  if (method === "GET" && path === "/api/symbol") {
+    const symbol = String(url.searchParams.get("s") ?? "").trim().toUpperCase().slice(0, 24);
+    if (!symbol) return json(res, 400, { error: "symbol" });
+    const q = (await getQuotes([symbol]).catch(() => ({})))[toYahoo(symbol)];
+    if (!q) return json(res, 200, { found: false });
+    const fx = await fxToUsd(q.currency).catch(() => null);
+    const base = { symbol: q.symbol, name: q.name, exchange: q.exchange, currency: q.currency, asOf: q.marketTime };
+    if (user.display_mode !== "usd") return json(res, 200, base);
+    return json(res, 200, { ...base, price: q.price, priceUsd: q.price != null && fx ? q.price * fx.rate : null, fx });
+  }
+
+  if (method === "GET" && path === "/api/research") {
+    const portfolio = await loadPortfolio(user.id);
+    const tickers = (portfolio.holdings ?? []).map((h) => h.ticker).slice(0, 40);
+    const rows = [];
+    let i = 0;
+    const worker = async () => {
+      while (i < tickers.length) {
+        const ticker = tickers[i++];
+        try {
+          const r = await getResearch(ticker);
+          rows.push(publicResearch({ ticker, ...r, region: regionOf(r.country), ...evaluateRules(r) }, user));
+        } catch (err) {
+          rows.push({ ticker, error: "unavailable" });
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    return json(res, 200, { rules: RULES, sources: SOURCES, generatedAt: new Date().toISOString(), rows });
+  }
+
+  if (method === "GET" && path === "/api/opportunities") {
+    const screen = await getScreen();
+    if (!screen) {
+      runScreen().catch((err) => console.error("screen failed:", err.message));
+      return json(res, 202, { status: "building" });
+    }
+    return json(res, 200, {
+      updatedAt: screen.updatedAt,
+      running: screen.running,
+      rules: screen.rules,
+      universe: screen.universe,
+      failed: screen.failed?.length ?? 0,
+      rows: screen.rows.map((r) => publicResearch(r, user)),
+    });
+  }
+
+  if (method === "GET" && path === "/api/account/export") {
+    const [account] = await sql("select id, email, language, display_mode, onboarded, email_verified, created_at from users where id = $1", [user.id]);
+    const data = {
+      exportedAt: new Date().toISOString(),
+      account,
+      portfolio: await loadPortfolio(user.id),
+      alertSettings: (await sql("select email, enabled, drop_pct, window_days, min_roic, max_net_debt_to_fcf, max_margin_decline_bps, updated_at from alert_settings where user_id = $1", [user.id]))[0] ?? null,
+      alertHistory: await sql("select ticker, status, error, created_at from alert_events where user_id = $1 order by created_at desc", [user.id]),
+    };
+    return send(res, 200, JSON.stringify(data, null, 2), {
+      "content-type": "application/json; charset=utf-8",
+      "content-disposition": `attachment; filename="signalfolio-export-${new Date().toISOString().slice(0, 10)}.json"`,
+      "cache-control": "no-store",
+    });
+  }
+
+  if (method === "POST" && path === "/api/account/delete") {
+    if (rateLimited(`delete:${user.id}`, 5)) return json(res, 429, { error: "rate" });
+    const body = await readJson(req, 2000);
+    const [row] = await sql("select password_hash from users where id = $1", [user.id]);
+    if (!row || !(await verifyPassword(String(body.password ?? ""), row.password_hash))) return json(res, 403, { error: "password", message: t(lang, "errDeletePassword") });
+    await sql("delete from users where id = $1", [user.id]);
+    return json(res, 200, { redirect: "/signup" }, { "set-cookie": cookie(req, SESSION_COOKIE, "", 0) });
   }
 
   if (method === "POST" && path === "/api/alerts/settings") {
@@ -764,15 +987,25 @@ async function handle(req, res) {
     return json(res, 200, await sql("select ticker, status, error, created_at from alert_events where user_id = $1 order by created_at desc limit 20", [user.id]));
   }
 
-  return send(res, 404, "Not found", { "content-type": "text/plain" });
+  if (path.startsWith("/api/")) return json(res, 404, { error: "not_found" });
+  return html(res, errorPage(lang, 404), 404);
+}
+
+function publicResearch(r, user) {
+  if (user.display_mode === "usd") return r;
+  const { price, priceUsd, fx, ...rest } = r;
+  return rest;
 }
 
 createServer((req, res) => {
   handle(req, res).catch((error) => {
     console.error(`${req.method} ${req.url}: ${error.message}`);
-    if (!res.headersSent) json(res, error.status ?? 500, { error: "server_error" });
+    if (res.headersSent) return;
+    if (req.url.startsWith("/api/") || error.status) return json(res, error.status ?? 500, { error: "server_error" });
+    html(res, errorPage(pickLang(parseCookies(req).sf_lang ?? langFromHeader(req.headers["accept-language"])), 500), 500);
   });
 }).listen(PORT, () => {
   console.log(`SignalFolio listening on :${PORT}`);
   if (process.env.DISABLE_ALERT_SCHEDULER !== "1") startScheduler();
+  if (process.env.DISABLE_SCREEN_SCHEDULER !== "1") startScreenScheduler();
 });
