@@ -145,6 +145,13 @@ window.SF = (() => {
     window.SFI18N.setTickers([...state.holdings, ...state.opportunities].map((h) => h.ticker));
     window.SFI18N.setLiterals([...state.holdings, ...state.opportunities, ...state.upcomingEarnings].map((h) => h.name || h.company));
     await window.SFI18N.init(SF.language, { privacy: SF.mode === 'percent' });
+    const searchStrings = {
+      en: { noMatches: 'No matches', searching: 'Searching…' },
+      es: { noMatches: 'Sin resultados', searching: 'Buscando…' },
+      pt: { noMatches: 'Nenhum resultado', searching: 'Buscando…' },
+    }[SF.language] || {};
+    window.SFTicker?.attach(document.getElementById('input-ticker'), { nameInput: document.getElementById('input-name'), strings: searchStrings });
+    window.SFTicker?.attach(document.getElementById('dec-ticker'), { strings: searchStrings });
 
     lastSaved = JSON.stringify(serialize());
     const originalRenderAll = window.renderAll;

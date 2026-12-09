@@ -10,6 +10,9 @@ import {
 import { t, pickLang, langFromHeader, LANGS, LANG_LABELS } from "./lib/i18n.js";
 import { getAlertSettings, evaluateUser, sendTestAlert, startScheduler, EmailNotConfigured } from "./lib/alerts.js";
 import { getPriceHistory } from "./lib/market.js";
+import { mailProvider } from "./lib/mailer.js";
+import { issueCode, verifyCode, hasLiveCode, previewMode } from "./lib/verification.js";
+import { searchTickers } from "./lib/tickers.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -211,11 +214,96 @@ function authPage(lang, kind) {
       const res = await fetch('/api/${isUp ? "signup" : "signin"}', { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ email: document.getElementById('email').value, password: document.getElementById('password').value, language: '${lang}' }) });
       const data = await res.json().catch(() => ({}));
-      if (res.ok) { location.href = data.redirect; return; }
+      if (res.ok) { if (data.previewCode) sessionStorage.setItem('sf_preview_code', data.previewCode); location.href = data.redirect; return; }
       box.textContent = ERR[data.error] || ERR.generic;
       box.classList.remove('hidden');
     });
   </script>`);
+}
+
+function maskEmail(email) {
+  const [local, domain] = String(email).split("@");
+  return `${local.slice(0, 2)}${"•".repeat(Math.max(1, Math.min(6, local.length - 2)))}@${domain}`;
+}
+
+function verifyPage(user, cooldownLeft = 0) {
+  const lang = user.language;
+  const L = (k, v) => esc(t(lang, k, v));
+  const S = Object.fromEntries(["errWrongCode", "errExpired", "errTooManyAttempts", "errNoCode", "errCooldown", "errTooManySends", "errSendFailed", "errRate", "errGeneric", "codeSent", "resendIn", "resendCode"].map((k) => [k, t(lang, k)]));
+  return layout(lang, t(lang, "verifyTitle"), `
+  <main class="flex-1 flex items-start sm:items-center justify-center px-4 py-10">
+    <div class="w-full max-w-sm">
+      <h1 class="text-xl font-semibold tracking-tight">${L("verifyTitle")}</h1>
+      <p class="text-sm text-zinc-500 mt-1 leading-relaxed">${L("verifyIntro", { email: maskEmail(user.email) })}</p>
+      <div id="preview-box" class="hidden mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+        <p class="text-[11px] text-amber-900 leading-relaxed">${L("previewBanner")}</p>
+        <p id="preview-code" class="mt-2 font-mono text-2xl font-bold tracking-[0.35em] text-amber-950" translate="no"></p>
+      </div>
+      <form id="verify-form" class="mt-5 bg-white rounded-xl border border-zinc-200 p-5 space-y-4 shadow-sm" novalidate>
+        <div>
+          <label for="code" class="block text-xs font-medium text-zinc-700 mb-1">${L("verifyCode")}</label>
+          <input id="code" name="code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" required
+            class="w-full px-3 py-3 rounded-lg border border-zinc-200 text-center font-mono text-2xl tracking-[0.5em] focus:outline-none focus:border-zinc-900" placeholder="······" translate="no" />
+        </div>
+        <p id="verify-error" role="alert" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+        <p id="verify-info" role="status" class="hidden text-xs font-medium text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2"></p>
+        <button id="verify-submit" type="submit" class="w-full py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold">${L("verifySubmit")}</button>
+        <button id="resend" type="button" class="w-full py-2.5 rounded-lg border border-zinc-200 bg-white text-sm font-semibold text-zinc-800 disabled:text-zinc-400">${L("resendCode")}</button>
+      </form>
+      <p class="text-sm text-zinc-500 mt-4 text-center">
+        <button form="signout-form" class="font-semibold text-zinc-900 hover:underline">${L("useAnother")}</button>
+      </p>
+      <form id="signout-form" method="post" action="/signout"></form>
+    </div>
+  </main>
+  <script>
+    const S = ${JSON.stringify(S)};
+    const err = document.getElementById('verify-error'), info = document.getElementById('verify-info');
+    const resendBtn = document.getElementById('resend');
+    function say(box, text) { [err, info].forEach((b) => b.classList.add('hidden')); if (text) { box.textContent = text; box.classList.remove('hidden'); } }
+    function showPreview(code) {
+      if (code) sessionStorage.setItem('sf_preview_code', code);
+      const c = sessionStorage.getItem('sf_preview_code');
+      if (!c) return;
+      document.getElementById('preview-code').textContent = c;
+      document.getElementById('preview-box').classList.remove('hidden');
+    }
+    let timer;
+    function cooldown(sec) {
+      clearInterval(timer);
+      const tick = () => {
+        if (sec <= 0) { clearInterval(timer); resendBtn.disabled = false; resendBtn.textContent = S.resendCode; return; }
+        resendBtn.disabled = true; resendBtn.textContent = S.resendIn.replace('{s}', sec--);
+      };
+      tick(); timer = setInterval(tick, 1000);
+    }
+    function errorText(d) {
+      return ({ wrong_code: S.errWrongCode.replace('{n}', d.attemptsLeft), expired: S.errExpired, too_many_attempts: S.errTooManyAttempts,
+        no_code: S.errNoCode, cooldown: S.errCooldown.replace('{s}', d.retryAfter), too_many: S.errTooManySends, send_failed: S.errSendFailed, rate: S.errRate })[d.error] || S.errGeneric;
+    }
+    async function post(url, body) {
+      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+      return { ok: res.ok, data: await res.json().catch(() => ({})) };
+    }
+    showPreview();
+    cooldown(${cooldownLeft});
+    if (new URLSearchParams(location.search).get('sent') === 'failed') say(err, S.errSendFailed);
+    const codeInput = document.getElementById('code');
+    codeInput.addEventListener('input', () => { codeInput.value = codeInput.value.replace(/\\D/g, '').slice(0, 6); });
+    document.getElementById('verify-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const { ok, data } = await post('/api/verify', { code: codeInput.value });
+      if (ok) { sessionStorage.removeItem('sf_preview_code'); location.href = data.redirect; return; }
+      say(err, errorText(data));
+      codeInput.select();
+    });
+    resendBtn.addEventListener('click', async () => {
+      const { ok, data } = await post('/api/verify/resend');
+      if (ok) { say(info, S.codeSent); showPreview(data.previewCode); codeInput.value = ''; codeInput.focus(); cooldown(data.cooldown || 60); return; }
+      say(err, errorText(data));
+      if (data.retryAfter && data.error === 'cooldown') cooldown(data.retryAfter);
+    });
+  </script>`, { headerRight: "" });
 }
 
 function settingsPage(user, portfolio, alertSettings, onboarding) {
@@ -224,7 +312,7 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
   const L = (k) => esc(t(lang, k));
   const s = alertSettings;
   const headerRight = onboarding ? "" : `<a href="/app" class="hidden sm:inline-flex h-9 items-center px-3 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800">${L("backToDashboard")}</a>`;
-  const strings = Object.fromEntries(["sending", "saved", "errGeneric", "emailNotConfigured", "testSent", "checkDone", "weightsSum", "switchToPctWarning", "statusSent", "statusFailed", "statusTest", "noAlerts", "remove"].map((k) => [k, t(lang, k)]));
+  const strings = Object.fromEntries(["sending", "saved", "errGeneric", "emailNotConfigured", "testSent", "checkDone", "weightsSum", "switchToPctWarning", "statusSent", "statusFailed", "statusTest", "noAlerts", "remove", "wouldAlert", "searchNoMatches", "searching"].map((k) => [k, t(lang, k)]));
   return layout(lang, onboarding ? t(lang, "onboardingTitle") : t(lang, "settings"), `
   <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
     <div class="flex flex-wrap items-end justify-between gap-3">
@@ -297,12 +385,7 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
           <label for="${id}" class="block text-xs font-medium text-zinc-700 mb-1">${L(key)}</label>
           <input id="${id}" type="number" step="${step}" min="${min}" max="${max}" value="${esc(Number(val))}" inputmode="decimal" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono" />
         </div>`).join("")}
-        <div class="sm:col-span-2">
-          <label for="al-key" class="block text-xs font-medium text-zinc-700 mb-1">${L("resendKey")}</label>
-          <input id="al-key" type="password" autocomplete="off" placeholder="re_…" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono" />
-          <p class="text-[11px] text-zinc-500 mt-1 leading-relaxed">${L("resendKeyHelp")}</p>
-          <p id="key-state" class="text-[11px] font-semibold mt-1 ${s.resend_api_key || process.env.RESEND_API_KEY ? "text-emerald-700" : "text-amber-700"}">${L(s.resend_api_key || process.env.RESEND_API_KEY ? "keyConfigured" : "keyMissing")}</p>
-        </div>
+        <p id="mail-state" class="sm:col-span-2 text-[11px] font-semibold leading-relaxed ${mailProvider() ? "text-emerald-700" : "text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"}">${L(mailProvider() ? "mailServerConfigured" : "mailServerMissing")}</p>
       </div>
       <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 pt-2 border-t border-zinc-100">
         <button type="submit" class="px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold">${L("save")}</button>
@@ -320,10 +403,11 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
       <button class="text-xs font-semibold text-rose-700 hover:underline">${L("signOut")}</button>
     </form>
   </main>
+  <script src="/public/ticker-search.js"></script>
   <script>
     const S = ${JSON.stringify(strings)};
     const LOCALE = ${JSON.stringify({ en: "en-US", es: "es-ES", pt: "pt-BR" }[lang])};
-    const LBL = ${JSON.stringify({ ticker: t(lang, "ticker"), name: t(lang, "companyName"), valueUsd: t(lang, "valueUsd"), weightPct: t(lang, "weightPct"), targetPct: t(lang, "targetPct"), helpUsd: t(lang, "holdingsHelpUsd"), helpPct: t(lang, "holdingsHelpPct") })};
+    const LBL = ${JSON.stringify({ ticker: t(lang, "ticker"), name: t(lang, "companyName"), valueUsd: t(lang, "valueUsd"), weightPct: t(lang, "weightPct"), targetPct: t(lang, "targetPct"), helpUsd: t(lang, "holdingsHelpUsd"), helpPct: t(lang, "holdingsHelpPct"), searchHint: t(lang, "searchHint") })};
     const ORIGINAL_MODE = ${JSON.stringify(user.display_mode)};
     const ONBOARDING = ${onboarding ? "true" : "false"};
     let currentMode = ORIGINAL_MODE;
@@ -337,7 +421,7 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
       box.innerHTML = rows.map((r, i) => \`
         <div class="grid grid-cols-12 gap-2 items-end p-2.5 rounded-lg border border-zinc-100 bg-zinc-50/60">
           <div class="col-span-4 sm:col-span-2"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(LBL.ticker)}</label>
-            <input data-i="\${i}" data-k="ticker" value="\${e(r.ticker)}" required maxlength="12" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm font-mono uppercase" /></div>
+            <input data-i="\${i}" data-k="ticker" value="\${e(r.ticker)}" required maxlength="40" placeholder="\${e(LBL.searchHint)}" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm font-mono uppercase placeholder:normal-case placeholder:font-sans placeholder:text-[11px]" /></div>
           <div class="col-span-8 sm:col-span-4"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(LBL.name)}</label>
             <input data-i="\${i}" data-k="name" value="\${e(r.name)}" maxlength="80" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm" /></div>
           <div class="col-span-5 sm:col-span-3"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(unit)}</label>
@@ -347,6 +431,10 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
           <div class="col-span-3 sm:col-span-1 text-right"><button type="button" data-remove="\${i}" class="px-2 py-2 text-xs font-semibold text-rose-700 hover:underline">\${e(S.remove)}</button></div>
         </div>\`).join('');
       document.getElementById('holdings-help').textContent = currentMode === 'usd' ? LBL.helpUsd : LBL.helpPct;
+      box.querySelectorAll('input[data-k=ticker]').forEach((inp) => {
+        const nameInput = box.querySelector(\`input[data-k=name][data-i="\${inp.dataset.i}"]\`);
+        window.SFTicker.attach(inp, { nameInput, strings: { noMatches: S.searchNoMatches, searching: S.searching } });
+      });
       updateSum();
     }
     function updateSum() {
@@ -355,7 +443,7 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
     }
     document.getElementById('holding-rows').addEventListener('input', (ev) => {
       const el = ev.target; if (!el.dataset.k) return;
-      rows[el.dataset.i][el.dataset.k] = el.dataset.k === 'ticker' || el.dataset.k === 'name' ? el.value : Number(el.value);
+      rows[el.dataset.i][el.dataset.k] = el.dataset.k === 'ticker' ? el.value.trim().toUpperCase() : el.dataset.k === 'name' ? el.value : Number(el.value);
       updateSum();
     });
     document.getElementById('holding-rows').addEventListener('click', (ev) => {
@@ -409,10 +497,9 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
       min_roic: Number(document.getElementById('al-roic').value),
       max_net_debt_to_fcf: Number(document.getElementById('al-debt').value),
       max_margin_decline_bps: Number(document.getElementById('al-margin').value),
-      resend_api_key: document.getElementById('al-key').value || undefined,
     });
     const astatus = (m) => { document.getElementById('alerts-status').textContent = m; };
-    async function saveAlerts() { await post('/api/alerts/settings', alertBody()); document.getElementById('al-key').value = ''; }
+    async function saveAlerts() { await post('/api/alerts/settings', alertBody()); }
     document.getElementById('alerts-form').addEventListener('submit', async (ev) => {
       ev.preventDefault(); astatus(S.sending);
       try { await saveAlerts(); astatus(S.saved); location.reload(); } catch (err) { astatus(err.data?.message || S.errGeneric); }
@@ -425,7 +512,15 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
     });
     document.getElementById('run-check').addEventListener('click', async () => {
       astatus(S.sending);
-      try { await saveAlerts(); const r = await post('/api/alerts/run', {}); astatus(S.checkDone.replace('{n}', r.checked).replace('{alerts}', r.sent).replace('{skipped}', r.skipped) + (r.errors?.length ? ' · ' + r.errors.join('; ') : '')); }
+      try {
+        await saveAlerts();
+        const r = await post('/api/alerts/run', {});
+        let msg = S.checkDone.replace('{n}', r.checked).replace('{alerts}', r.sent).replace('{skipped}', r.skipped);
+        if (r.wouldAlert?.length) msg += ' · ' + S.wouldAlert.replace('{list}', r.wouldAlert.join(', '));
+        if (!r.emailConfigured) msg += ' · ' + S.emailNotConfigured;
+        if (r.errors?.length) msg += ' · ' + r.errors.join('; ');
+        astatus(msg);
+      }
       catch (err) { astatus(err.data?.error === 'email_not_configured' ? S.emailNotConfigured : (err.data?.message || S.errGeneric)); }
       loadEvents();
     });
@@ -466,9 +561,10 @@ async function handle(req, res) {
   if (method !== "GET" && method !== "HEAD" && !sameOrigin(req)) return json(res, 403, { error: "bad_origin" });
 
   if (method === "GET" && path === "/healthz") return json(res, 200, { ok: true });
-  if (method === "GET" && path === "/") return redirect(res, user ? (user.onboarded ? "/app" : "/onboarding") : "/signin");
+  const home = (u) => (!u.email_verified ? "/verify" : u.onboarded ? "/app" : "/onboarding");
+  if (method === "GET" && path === "/") return redirect(res, user ? home(user) : "/signin");
   if (method === "GET" && (path === "/signin" || path === "/signup")) {
-    if (user) return redirect(res, user.onboarded ? "/app" : "/onboarding");
+    if (user) return redirect(res, home(user));
     return html(res, authPage(lang, path.slice(1)));
   }
   if (method === "GET" && path.startsWith("/public/")) {
@@ -495,20 +591,30 @@ async function handle(req, res) {
       if (password.length < 8 || password.length > 200) return json(res, 400, { error: "password" });
       const hash = await hashPassword(password);
       const rows = await sql(
-        "insert into users (email, password_hash, language) values ($1, $2, $3) on conflict (email) do nothing returning id, onboarded",
+        "insert into users (email, password_hash, language, email_verified) values ($1, $2, $3, false) on conflict (email) do nothing returning id, email, language, onboarded, email_verified",
         [email, hash, pickLang(body.language ?? lang)],
       );
       if (!rows[0]) return json(res, 409, { error: "taken" });
       row = rows[0];
       await sql("insert into alert_settings (user_id, email) values ($1, $2) on conflict do nothing", [row.id, email]);
     } else {
-      const rows = await sql("select id, password_hash, onboarded from users where email = $1", [email]);
+      const rows = await sql("select id, email, language, password_hash, onboarded, email_verified from users where email = $1", [email]);
       const ok = rows[0] ? await verifyPassword(password, rows[0].password_hash) : await verifyPassword(password, "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$" + "A".repeat(86) + "==").then(() => false);
       if (!ok) return json(res, 401, { error: "invalid" });
       row = rows[0];
     }
     const session = await createSession(row.id);
-    return json(res, 200, { redirect: row.onboarded ? "/app" : "/onboarding" }, { "set-cookie": cookie(req, SESSION_COOKIE, session.token, session.maxAge) });
+    const out = { redirect: home(row) };
+    if (!row.email_verified && (path === "/api/signup" || !(await hasLiveCode(row.id)))) {
+      try {
+        const issued = await issueCode(row, { force: path === "/api/signup" });
+        if (issued.previewCode) out.previewCode = issued.previewCode;
+      } catch (err) {
+        console.error("verification email failed:", err.message);
+        out.redirect = "/verify?sent=failed";
+      }
+    }
+    return json(res, 200, out, { "set-cookie": cookie(req, SESSION_COOKIE, session.token, session.maxAge) });
   }
 
   if (method === "POST" && path === "/signout") {
@@ -520,6 +626,45 @@ async function handle(req, res) {
   if (!user) {
     if (path.startsWith("/api/")) return json(res, 401, { error: "unauthorized" });
     return redirect(res, "/signin");
+  }
+
+  if (!user.email_verified) {
+    if (method === "GET" && path === "/verify") {
+      const row = (await sql("select greatest(0, ceil(60 - extract(epoch from now() - sent_at)))::int as left from email_codes where user_id = $1", [user.id]))[0];
+      return html(res, verifyPage(user, row?.left ?? 0));
+    }
+    if (method === "POST" && path === "/api/verify") {
+      if (rateLimited(`verify:${clientIp(req)}`, 30)) return json(res, 429, { error: "rate" });
+      const body = await readJson(req, 1000);
+      const result = await verifyCode(user.id, body.code);
+      if (!result.ok) return json(res, 400, result);
+      return json(res, 200, { redirect: user.onboarded ? "/app" : "/onboarding" });
+    }
+    if (method === "POST" && path === "/api/verify/resend") {
+      if (rateLimited(`resend:${clientIp(req)}`, 10)) return json(res, 429, { error: "rate" });
+      try {
+        const issued = await issueCode(user);
+        if (!issued.ok) return json(res, 429, issued);
+        return json(res, 200, { ok: true, previewCode: issued.previewCode, cooldown: 60 });
+      } catch (err) {
+        console.error("verification email failed:", err.message);
+        return json(res, 502, { error: "send_failed" });
+      }
+    }
+    if (path.startsWith("/api/")) return json(res, 403, { error: "unverified" });
+    return redirect(res, "/verify");
+  }
+  if (path === "/verify") return redirect(res, home(user));
+
+  if (method === "GET" && path === "/api/tickers/search") {
+    if (rateLimited(`search:${user.id}`, 240, 60_000)) return json(res, 429, { error: "rate" });
+    const q = (url.searchParams.get("q") ?? "").slice(0, 60);
+    try {
+      return json(res, 200, await searchTickers(q));
+    } catch (err) {
+      console.error("ticker search failed:", err.message);
+      return json(res, 200, []);
+    }
   }
 
   if (method === "GET" && (path === "/onboarding" || path === "/settings")) {
@@ -598,12 +743,10 @@ async function handle(req, res) {
     await getAlertSettings(user.id);
     await sql(
       `update alert_settings set email = $2, enabled = $3, drop_pct = $4, window_days = $5, min_roic = $6,
-         max_net_debt_to_fcf = $7, max_margin_decline_bps = $8,
-         resend_api_key = coalesce($9, resend_api_key), updated_at = now()
+         max_net_debt_to_fcf = $7, max_margin_decline_bps = $8, updated_at = now()
        where user_id = $1`,
       [user.id, email, Boolean(b.enabled), clamp(b.drop_pct, 0.5, 90, 7), Math.round(clamp(b.window_days, 1, 60, 5)), clamp(b.min_roic, 0, 100, 12),
-        clamp(b.max_net_debt_to_fcf, 0, 50, 3), clamp(b.max_margin_decline_bps, 0, 2000, 200),
-        typeof b.resend_api_key === "string" && b.resend_api_key.trim() ? b.resend_api_key.trim().slice(0, 200) : null],
+        clamp(b.max_net_debt_to_fcf, 0, 50, 3), clamp(b.max_margin_decline_bps, 0, 2000, 200)],
     );
     return json(res, 200, { ok: true });
   }
