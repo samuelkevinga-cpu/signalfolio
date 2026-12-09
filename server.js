@@ -1,0 +1,635 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
+import { fileURLToPath } from "node:url";
+import { sql } from "./lib/db.js";
+import {
+  hashPassword, verifyPassword, createSession, userForToken, destroySession,
+  normalizeEmail, isValidEmail, rateLimited, SESSION_COOKIE,
+} from "./lib/auth.js";
+import { t, pickLang, langFromHeader, LANGS, LANG_LABELS } from "./lib/i18n.js";
+import { getAlertSettings, evaluateUser, sendTestAlert, startScheduler, EmailNotConfigured } from "./lib/alerts.js";
+import { getPriceHistory } from "./lib/market.js";
+
+const ROOT = fileURLToPath(new URL(".", import.meta.url));
+const PORT = Number(process.env.PORT || 3000);
+const MIME = { ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+
+export const SEED_HOLDINGS = [
+  { ticker: "MSFT", name: "Microsoft Corp.", value: 11821.25, targetPct: 20 },
+  { ticker: "BRK.B", name: "Berkshire Hathaway", value: 7237.5, targetPct: 18 },
+  { ticker: "GOOGL", name: "Alphabet Inc.", value: 6755, targetPct: 17 },
+  { ticker: "V", name: "Visa Inc.", value: 8202.5, targetPct: 17 },
+  { ticker: "COST", name: "Costco Wholesale", value: 8685, targetPct: 17 },
+  { ticker: "NKE", name: "Nike, Inc.", value: 5548.75, targetPct: 11 },
+];
+const PORTFOLIO_KEYS = ["holdings", "decisionJournal", "alertRules", "earningsNotify", "dcaAmount", "dcaStrategy", "softRebalanceMonthly", "netInvestedCapital"];
+const MONEY_RE = /(?:US)?\$\s?\d[\d,.]*(?:\s?(?:[kKmMbBtT]\b|bn\b|billion\b|million\b|trillion\b))?\+?/g;
+
+// ---------------------------------------------------------------------------
+// HTTP helpers
+// ---------------------------------------------------------------------------
+function parseCookies(req) {
+  const out = {};
+  for (const part of String(req.headers.cookie ?? "").split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+const isHttps = (req) => req.headers["x-forwarded-proto"] === "https" || req.socket.encrypted;
+
+function cookie(req, name, value, maxAge, httpOnly = true) {
+  return [`${name}=${encodeURIComponent(value)}`, "Path=/", `Max-Age=${maxAge}`, "SameSite=Lax", httpOnly ? "HttpOnly" : "", isHttps(req) ? "Secure" : ""]
+    .filter(Boolean).join("; ");
+}
+
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, {
+    "x-content-type-options": "nosniff",
+    "referrer-policy": "same-origin",
+    "x-frame-options": "DENY",
+    ...headers,
+  });
+  res.end(body);
+}
+const json = (res, status, data, headers = {}) =>
+  send(res, status, JSON.stringify(data), { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store", ...headers });
+const html = (res, body, headers = {}) => send(res, 200, body, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", ...headers });
+const redirect = (res, to, headers = {}) => send(res, 303, "", { location: to, ...headers });
+
+async function readJson(req, limit = 1_000_000) {
+  const type = String(req.headers["content-type"] ?? "");
+  if (!type.includes("application/json")) throw Object.assign(new Error("Expected JSON"), { status: 415 });
+  let size = 0;
+  const chunks = [];
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw Object.assign(new Error("Payload too large"), { status: 413 });
+    chunks.push(chunk);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+}
+
+function sameOrigin(req) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
+}
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const clientIp = (req) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
+
+// ---------------------------------------------------------------------------
+// Portfolio storage rules
+// ---------------------------------------------------------------------------
+function scrubMoney(value) {
+  if (typeof value === "string") return value.replace(MONEY_RE, "•••");
+  if (Array.isArray(value)) return value.map(scrubMoney);
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, scrubMoney(v)]));
+  return value;
+}
+
+function sanitizePortfolio(input, mode) {
+  const data = {};
+  for (const key of PORTFOLIO_KEYS) if (input[key] !== undefined) data[key] = input[key];
+  data.holdings = (Array.isArray(data.holdings) ? data.holdings : [])
+    .filter((h) => h && typeof h.ticker === "string" && h.ticker.trim())
+    .slice(0, 100)
+    .map((h) => ({ ...h, ticker: h.ticker.trim().toUpperCase().slice(0, 12), value: Math.max(0, Number(h.value) || 0), targetPct: Math.max(0, Math.min(100, Number(h.targetPct) || 0)) }));
+  if (mode === "percent") {
+    const total = data.holdings.reduce((s, h) => s + h.value, 0);
+    data.holdings = data.holdings.map((h) => {
+      const { sharePrice, ...rest } = h;
+      return { ...rest, value: total > 0 ? Math.round((h.value / total) * 100 * 10000) / 10000 : 0 };
+    });
+    delete data.netInvestedCapital;
+    if (data.dcaAmount !== undefined) data.dcaAmount = Math.min(100, Math.max(0, Number(data.dcaAmount) || 0));
+    if (data.softRebalanceMonthly !== undefined) data.softRebalanceMonthly = Math.min(100, Math.max(0, Number(data.softRebalanceMonthly) || 0));
+    if (Array.isArray(data.decisionJournal)) data.decisionJournal = data.decisionJournal.map((d) => ({ ...d, priceAtEntry: null }));
+    return scrubMoney(data);
+  }
+  return data;
+}
+
+async function loadPortfolio(userId) {
+  return (await sql("select data from portfolios where user_id = $1", [userId]))[0]?.data ?? {};
+}
+
+async function savePortfolio(userId, data) {
+  await sql(
+    `insert into portfolios (user_id, data, updated_at) values ($1, $2, now())
+     on conflict (user_id) do update set data = excluded.data, updated_at = now()`,
+    [userId, JSON.stringify(data)],
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pages
+// ---------------------------------------------------------------------------
+function langSelect(lang) {
+  return `<label class="sr-only" for="lang-select">${esc(t(lang, "language"))}</label>
+  <select id="lang-select" aria-label="${esc(t(lang, "language"))}" onchange="sfSetLang(this.value)"
+    class="h-9 pl-2 pr-7 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 focus:outline-none focus:border-zinc-900">
+    ${LANGS.map((l) => `<option value="${l}" ${l === lang ? "selected" : ""}>${l.toUpperCase()} · ${LANG_LABELS[l]}</option>`).join("")}
+  </select>`;
+}
+
+function layout(lang, title, body, { headerRight = "" } = {}) {
+  return `<!DOCTYPE html>
+<html lang="${lang}">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${esc(title)} · SignalFolio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['Inter','-apple-system','BlinkMacSystemFont','Segoe UI','Roboto','sans-serif'], mono: ['JetBrains Mono','ui-monospace','monospace'] } } } };</script>
+  <style>body{font-family:'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#FAFAFA;color:#18181B;-webkit-font-smoothing:antialiased}.tabular-nums{font-variant-numeric:tabular-nums}</style>
+  <script>
+    async function sfSetLang(l){await fetch('/api/language',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({language:l})});location.reload();}
+  </script>
+</head>
+<body class="min-h-screen flex flex-col">
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <a href="/" class="flex items-center gap-2.5">
+        <span class="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8" /><path d="M17 7h4v4" /></svg>
+        </span>
+        <span class="font-semibold text-[15px] tracking-tight">SignalFolio</span>
+      </a>
+      <div class="flex items-center gap-2">${headerRight}${langSelect(lang)}</div>
+    </div>
+  </header>
+  ${body}
+</body>
+</html>`;
+}
+
+function authPage(lang, kind) {
+  const isUp = kind === "signup";
+  const title = isUp ? t(lang, "createTitle") : t(lang, "welcomeBack");
+  const errors = { invalid: t(lang, "errInvalid"), email: t(lang, "errEmail"), password: t(lang, "errPassword"), taken: t(lang, "errTaken"), rate: t(lang, "errRate"), generic: t(lang, "errGeneric") };
+  return layout(lang, isUp ? t(lang, "signUp") : t(lang, "signIn"), `
+  <main class="flex-1 flex items-start sm:items-center justify-center px-4 py-10">
+    <div class="w-full max-w-sm">
+      <h1 class="text-xl font-semibold tracking-tight">${esc(title)}</h1>
+      <p class="text-sm text-zinc-500 mt-1">${esc(t(lang, "tagline"))}</p>
+      <form id="auth-form" class="mt-6 bg-white rounded-xl border border-zinc-200 p-5 space-y-4 shadow-sm" novalidate>
+        <div>
+          <label for="email" class="block text-xs font-medium text-zinc-700 mb-1">${esc(t(lang, "email"))}</label>
+          <input id="email" name="email" type="email" autocomplete="email" required class="w-full px-3 py-2.5 rounded-lg border border-zinc-200 text-sm focus:outline-none focus:border-zinc-900" />
+        </div>
+        <div>
+          <label for="password" class="block text-xs font-medium text-zinc-700 mb-1">${esc(t(lang, "password"))}</label>
+          <input id="password" name="password" type="password" autocomplete="${isUp ? "new-password" : "current-password"}" required minlength="8" class="w-full px-3 py-2.5 rounded-lg border border-zinc-200 text-sm focus:outline-none focus:border-zinc-900" />
+          ${isUp ? `<p class="text-[11px] text-zinc-400 mt-1">${esc(t(lang, "passwordHint"))}</p>` : ""}
+        </div>
+        <p id="auth-error" role="alert" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></p>
+        <button id="auth-submit" type="submit" class="w-full py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold">${esc(isUp ? t(lang, "signUp") : t(lang, "signIn"))}</button>
+      </form>
+      <p class="text-sm text-zinc-500 mt-4 text-center">
+        ${esc(isUp ? t(lang, "haveAccount") : t(lang, "noAccount"))}
+        <a class="font-semibold text-zinc-900 hover:underline" href="${isUp ? "/signin" : "/signup"}">${esc(isUp ? t(lang, "signIn") : t(lang, "signUp"))}</a>
+      </p>
+    </div>
+  </main>
+  <script>
+    const ERR = ${JSON.stringify(errors)};
+    document.getElementById('auth-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const box = document.getElementById('auth-error');
+      box.classList.add('hidden');
+      const res = await fetch('/api/${isUp ? "signup" : "signin"}', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: document.getElementById('email').value, password: document.getElementById('password').value, language: '${lang}' }) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) { location.href = data.redirect; return; }
+      box.textContent = ERR[data.error] || ERR.generic;
+      box.classList.remove('hidden');
+    });
+  </script>`);
+}
+
+function settingsPage(user, portfolio, alertSettings, onboarding) {
+  const lang = user.language;
+  const holdings = (portfolio.holdings?.length ? portfolio.holdings : SEED_HOLDINGS).map((h) => ({ ticker: h.ticker, name: h.name ?? "", value: Number(h.value) || 0, targetPct: Number(h.targetPct) || 0 }));
+  const L = (k) => esc(t(lang, k));
+  const s = alertSettings;
+  const headerRight = onboarding ? "" : `<a href="/app" class="hidden sm:inline-flex h-9 items-center px-3 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800">${L("backToDashboard")}</a>`;
+  const strings = Object.fromEntries(["sending", "saved", "errGeneric", "emailNotConfigured", "testSent", "checkDone", "weightsSum", "switchToPctWarning", "statusSent", "statusFailed", "statusTest", "noAlerts", "remove"].map((k) => [k, t(lang, k)]));
+  return layout(lang, onboarding ? t(lang, "onboardingTitle") : t(lang, "settings"), `
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <h1 class="text-xl font-semibold tracking-tight">${L(onboarding ? "onboardingTitle" : "settingsTitle")}</h1>
+        <p class="text-xs text-zinc-500 mt-0.5 break-all">${esc(user.email)}</p>
+      </div>
+      ${onboarding ? "" : `<a href="/app" class="sm:hidden text-xs font-semibold text-zinc-800 underline">${L("backToDashboard")}</a>`}
+    </div>
+
+    <form id="portfolio-form" class="bg-white rounded-xl border border-zinc-200 p-4 sm:p-5 space-y-5 shadow-sm">
+      <fieldset>
+        <legend class="text-[15px] font-semibold">${L("displayMode")}</legend>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+          <label class="mode-card flex gap-3 p-3.5 rounded-xl border cursor-pointer has-[:checked]:border-zinc-900 has-[:checked]:shadow-sm border-zinc-200">
+            <input type="radio" name="mode" value="usd" class="mt-1 accent-zinc-900" ${user.display_mode === "usd" ? "checked" : ""} />
+            <span><span class="block text-sm font-semibold">${L("modeUsd")}</span><span class="block text-xs text-zinc-500 mt-0.5">${L("modeUsdDesc")}</span></span>
+          </label>
+          <label class="mode-card flex gap-3 p-3.5 rounded-xl border cursor-pointer has-[:checked]:border-zinc-900 has-[:checked]:shadow-sm border-zinc-200">
+            <input type="radio" name="mode" value="percent" class="mt-1 accent-zinc-900" ${user.display_mode === "percent" ? "checked" : ""} />
+            <span><span class="block text-sm font-semibold">${L("modePct")}</span><span class="block text-xs text-zinc-500 mt-0.5">${L("modePctDesc")}</span></span>
+          </label>
+        </div>
+        <p id="pct-warning" class="hidden mt-3 text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">${L("switchToPctWarning")}</p>
+      </fieldset>
+
+      <div>
+        <div class="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 class="text-[15px] font-semibold">${L("holdings")}</h2>
+          <span id="weights-sum" class="text-[11px] font-mono text-zinc-500 tabular-nums"></span>
+        </div>
+        <p id="holdings-help" class="text-xs text-zinc-500 mt-0.5"></p>
+        <div class="mt-3 space-y-2" id="holding-rows"></div>
+        <button type="button" id="add-row" class="mt-3 text-xs font-semibold text-zinc-800 hover:underline">${L("addRow")}</button>
+      </div>
+
+      <div id="usd-extra" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div id="total-wrap" class="hidden">
+          <label for="total-conv" class="block text-xs font-medium text-zinc-700 mb-1">${L("totalForConversion")}</label>
+          <input id="total-conv" type="number" min="1" step="0.01" inputmode="decimal" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono" />
+        </div>
+        <div id="invested-wrap">
+          <label for="net-invested" class="block text-xs font-medium text-zinc-700 mb-1">${L("netInvested")}</label>
+          <input id="net-invested" type="number" min="0" step="0.01" inputmode="decimal" value="${user.display_mode === "usd" && portfolio.netInvestedCapital ? esc(portfolio.netInvestedCapital) : ""}" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono" />
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-zinc-100">
+        <button type="submit" class="w-full sm:w-auto px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold">${L(onboarding ? "saveAndContinue" : "save")}</button>
+        <span id="portfolio-status" role="status" class="text-xs text-zinc-500"></span>
+      </div>
+    </form>
+
+    <form id="alerts-form" class="bg-white rounded-xl border border-zinc-200 p-4 sm:p-5 space-y-4 shadow-sm">
+      <div>
+        <h2 class="text-[15px] font-semibold">${L("alertsTitle")}</h2>
+        <p class="text-xs text-zinc-500 mt-1 leading-relaxed">${L("alertsDesc")}</p>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="sm:col-span-2 flex items-center gap-2">
+          <input id="al-enabled" type="checkbox" class="w-4 h-4 accent-zinc-900" ${s.enabled ? "checked" : ""} />
+          <label for="al-enabled" class="text-sm font-medium">${L("alertsEnabled")}</label>
+        </div>
+        <div class="sm:col-span-2">
+          <label for="al-email" class="block text-xs font-medium text-zinc-700 mb-1">${L("alertEmail")}</label>
+          <input id="al-email" type="email" required value="${esc(s.email ?? user.email)}" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm" />
+        </div>
+        ${[["al-drop", "dropPct", s.drop_pct, 0.5, 1, 90], ["al-window", "windowDays", s.window_days, 1, 1, 60], ["al-roic", "minRoic", s.min_roic, 0.5, 0, 100], ["al-debt", "maxDebt", s.max_net_debt_to_fcf, 0.1, 0, 50], ["al-margin", "maxMarginDecline", s.max_margin_decline_bps, 10, 0, 2000]]
+          .map(([id, key, val, step, min, max]) => `<div>
+          <label for="${id}" class="block text-xs font-medium text-zinc-700 mb-1">${L(key)}</label>
+          <input id="${id}" type="number" step="${step}" min="${min}" max="${max}" value="${esc(Number(val))}" inputmode="decimal" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono" />
+        </div>`).join("")}
+        <div class="sm:col-span-2">
+          <label for="al-key" class="block text-xs font-medium text-zinc-700 mb-1">${L("resendKey")}</label>
+          <input id="al-key" type="password" autocomplete="off" placeholder="re_…" class="w-full px-3 py-2 rounded-lg border border-zinc-200 text-sm font-mono" />
+          <p class="text-[11px] text-zinc-500 mt-1 leading-relaxed">${L("resendKeyHelp")}</p>
+          <p id="key-state" class="text-[11px] font-semibold mt-1 ${s.resend_api_key || process.env.RESEND_API_KEY ? "text-emerald-700" : "text-amber-700"}">${L(s.resend_api_key || process.env.RESEND_API_KEY ? "keyConfigured" : "keyMissing")}</p>
+        </div>
+      </div>
+      <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 pt-2 border-t border-zinc-100">
+        <button type="submit" class="px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold">${L("save")}</button>
+        <button type="button" id="send-test" class="px-4 py-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-sm font-semibold">${L("sendTest")}</button>
+        <button type="button" id="run-check" class="px-4 py-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-sm font-semibold">${L("runCheck")}</button>
+      </div>
+      <p id="alerts-status" role="status" class="text-xs text-zinc-600"></p>
+      <div>
+        <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-400">${L("recentAlerts")}</h3>
+        <ul id="alert-events" class="mt-2 divide-y divide-zinc-100 text-xs"></ul>
+      </div>
+    </form>
+
+    <form method="post" action="/signout" class="pb-6">
+      <button class="text-xs font-semibold text-rose-700 hover:underline">${L("signOut")}</button>
+    </form>
+  </main>
+  <script>
+    const S = ${JSON.stringify(strings)};
+    const LOCALE = ${JSON.stringify({ en: "en-US", es: "es-ES", pt: "pt-BR" }[lang])};
+    const LBL = ${JSON.stringify({ ticker: t(lang, "ticker"), name: t(lang, "companyName"), valueUsd: t(lang, "valueUsd"), weightPct: t(lang, "weightPct"), targetPct: t(lang, "targetPct"), helpUsd: t(lang, "holdingsHelpUsd"), helpPct: t(lang, "holdingsHelpPct") })};
+    const ORIGINAL_MODE = ${JSON.stringify(user.display_mode)};
+    const ONBOARDING = ${onboarding ? "true" : "false"};
+    let currentMode = ORIGINAL_MODE;
+    let rows = ${JSON.stringify(holdings).replace(/</g, "\\u003c")};
+    const nf = (n, d = 2) => new Intl.NumberFormat(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }).format(n);
+    const e = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+    function renderRows() {
+      const box = document.getElementById('holding-rows');
+      const unit = currentMode === 'usd' ? LBL.valueUsd : LBL.weightPct;
+      box.innerHTML = rows.map((r, i) => \`
+        <div class="grid grid-cols-12 gap-2 items-end p-2.5 rounded-lg border border-zinc-100 bg-zinc-50/60">
+          <div class="col-span-4 sm:col-span-2"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(LBL.ticker)}</label>
+            <input data-i="\${i}" data-k="ticker" value="\${e(r.ticker)}" required maxlength="12" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm font-mono uppercase" /></div>
+          <div class="col-span-8 sm:col-span-4"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(LBL.name)}</label>
+            <input data-i="\${i}" data-k="name" value="\${e(r.name)}" maxlength="80" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm" /></div>
+          <div class="col-span-5 sm:col-span-3"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(unit)}</label>
+            <input data-i="\${i}" data-k="value" type="number" step="0.01" min="0" inputmode="decimal" value="\${r.value}" required class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm font-mono" /></div>
+          <div class="col-span-4 sm:col-span-2"><label class="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400 mb-0.5">\${e(LBL.targetPct)}</label>
+            <input data-i="\${i}" data-k="targetPct" type="number" step="0.5" min="0" max="100" inputmode="decimal" value="\${r.targetPct}" class="w-full px-2 py-2 rounded-md border border-zinc-200 bg-white text-sm font-mono" /></div>
+          <div class="col-span-3 sm:col-span-1 text-right"><button type="button" data-remove="\${i}" class="px-2 py-2 text-xs font-semibold text-rose-700 hover:underline">\${e(S.remove)}</button></div>
+        </div>\`).join('');
+      document.getElementById('holdings-help').textContent = currentMode === 'usd' ? LBL.helpUsd : LBL.helpPct;
+      updateSum();
+    }
+    function updateSum() {
+      const total = rows.reduce((s, r) => s + (Number(r.value) || 0), 0);
+      document.getElementById('weights-sum').textContent = currentMode === 'percent' ? S.weightsSum + ': ' + nf(total, 1) + '%' : '';
+    }
+    document.getElementById('holding-rows').addEventListener('input', (ev) => {
+      const el = ev.target; if (!el.dataset.k) return;
+      rows[el.dataset.i][el.dataset.k] = el.dataset.k === 'ticker' || el.dataset.k === 'name' ? el.value : Number(el.value);
+      updateSum();
+    });
+    document.getElementById('holding-rows').addEventListener('click', (ev) => {
+      const i = ev.target.dataset.remove; if (i === undefined) return;
+      rows.splice(Number(i), 1); renderRows();
+    });
+    document.getElementById('add-row').addEventListener('click', () => { rows.push({ ticker: '', name: '', value: 0, targetPct: 5 }); renderRows(); });
+    document.querySelectorAll('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
+      const next = r.value; if (next === currentMode) return;
+      const total = rows.reduce((s, x) => s + (Number(x.value) || 0), 0);
+      if (next === 'percent') {
+        rows = rows.map((x) => ({ ...x, value: total > 0 ? Math.round((x.value / total) * 10000) / 100 : 0 }));
+      }
+      currentMode = next;
+      document.getElementById('pct-warning').classList.toggle('hidden', !(next === 'percent' && ORIGINAL_MODE === 'usd' && !ONBOARDING));
+      document.getElementById('total-wrap').classList.toggle('hidden', !(next === 'usd' && ORIGINAL_MODE === 'percent'));
+      document.getElementById('invested-wrap').classList.toggle('hidden', next !== 'usd');
+      renderRows();
+    }));
+    document.getElementById('invested-wrap').classList.toggle('hidden', currentMode !== 'usd');
+
+    async function post(url, body) {
+      const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(data.message || data.error || 'error'), { data });
+      return data;
+    }
+    document.getElementById('portfolio-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const status = document.getElementById('portfolio-status');
+      status.textContent = S.sending;
+      let out = rows.filter((r) => String(r.ticker).trim()).map((r) => ({ ...r }));
+      if (currentMode === 'usd' && ORIGINAL_MODE === 'percent') {
+        const total = Number(document.getElementById('total-conv').value);
+        if (!(total > 0)) { status.textContent = S.errGeneric; document.getElementById('total-conv').focus(); return; }
+        const sum = out.reduce((s, r) => s + (Number(r.value) || 0), 0);
+        out = out.map((r) => ({ ...r, value: sum > 0 ? Math.round((r.value / sum) * total * 100) / 100 : 0 }));
+      }
+      try {
+        await post('/api/settings/portfolio', { mode: currentMode, holdings: out, netInvestedCapital: Number(document.getElementById('net-invested').value) || null });
+        status.textContent = S.saved;
+        location.href = ONBOARDING ? '/app' : '/settings?saved=1';
+      } catch (err) { status.textContent = S.errGeneric; }
+    });
+
+    const alertBody = () => ({
+      enabled: document.getElementById('al-enabled').checked,
+      email: document.getElementById('al-email').value,
+      drop_pct: Number(document.getElementById('al-drop').value),
+      window_days: Number(document.getElementById('al-window').value),
+      min_roic: Number(document.getElementById('al-roic').value),
+      max_net_debt_to_fcf: Number(document.getElementById('al-debt').value),
+      max_margin_decline_bps: Number(document.getElementById('al-margin').value),
+      resend_api_key: document.getElementById('al-key').value || undefined,
+    });
+    const astatus = (m) => { document.getElementById('alerts-status').textContent = m; };
+    async function saveAlerts() { await post('/api/alerts/settings', alertBody()); document.getElementById('al-key').value = ''; }
+    document.getElementById('alerts-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault(); astatus(S.sending);
+      try { await saveAlerts(); astatus(S.saved); location.reload(); } catch (err) { astatus(err.data?.message || S.errGeneric); }
+    });
+    document.getElementById('send-test').addEventListener('click', async () => {
+      astatus(S.sending);
+      try { await saveAlerts(); const r = await post('/api/alerts/test', {}); astatus(S.testSent.replace('{email}', r.to)); }
+      catch (err) { astatus(err.data?.error === 'email_not_configured' ? S.emailNotConfigured : (err.data?.message || S.errGeneric)); }
+      loadEvents();
+    });
+    document.getElementById('run-check').addEventListener('click', async () => {
+      astatus(S.sending);
+      try { await saveAlerts(); const r = await post('/api/alerts/run', {}); astatus(S.checkDone.replace('{n}', r.checked).replace('{alerts}', r.sent).replace('{skipped}', r.skipped) + (r.errors?.length ? ' · ' + r.errors.join('; ') : '')); }
+      catch (err) { astatus(err.data?.error === 'email_not_configured' ? S.emailNotConfigured : (err.data?.message || S.errGeneric)); }
+      loadEvents();
+    });
+    async function loadEvents() {
+      const res = await fetch('/api/alerts/events'); const list = await res.json();
+      const label = { sent: S.statusSent, failed: S.statusFailed, test: S.statusTest };
+      const df = new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' });
+      document.getElementById('alert-events').innerHTML = list.length ? list.map((ev) => \`<li class="py-2 flex flex-wrap gap-x-3 gap-y-0.5">
+        <span class="font-mono font-semibold">\${e(ev.ticker)}</span>
+        <span class="\${ev.status === 'failed' ? 'text-rose-700' : 'text-emerald-700'} font-semibold">\${e(label[ev.status] || ev.status)}</span>
+        <span class="text-zinc-400">\${e(df.format(new Date(ev.created_at)))}</span>
+        \${ev.error ? \`<span class="w-full text-rose-700">\${e(ev.error)}</span>\` : ''}</li>\`).join('') : \`<li class="py-2 text-zinc-400">\${e(S.noAlerts)}</li>\`;
+    }
+    renderRows(); loadEvents();
+  </script>`, { headerRight });
+}
+
+// ---------------------------------------------------------------------------
+// Routing
+// ---------------------------------------------------------------------------
+async function serveFile(res, path, type) {
+  try {
+    const body = await readFile(path);
+    send(res, 200, body, { "content-type": type, "cache-control": "no-cache" });
+  } catch {
+    send(res, 404, "Not found", { "content-type": "text/plain" });
+  }
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, "http://local");
+  const path = url.pathname;
+  const cookies = parseCookies(req);
+  const user = await userForToken(cookies[SESSION_COOKIE]);
+  const lang = pickLang(user?.language ?? cookies.sf_lang ?? langFromHeader(req.headers["accept-language"]));
+  const method = req.method;
+
+  if (method !== "GET" && method !== "HEAD" && !sameOrigin(req)) return json(res, 403, { error: "bad_origin" });
+
+  if (method === "GET" && path === "/healthz") return json(res, 200, { ok: true });
+  if (method === "GET" && path === "/") return redirect(res, user ? (user.onboarded ? "/app" : "/onboarding") : "/signin");
+  if (method === "GET" && (path === "/signin" || path === "/signup")) {
+    if (user) return redirect(res, user.onboarded ? "/app" : "/onboarding");
+    return html(res, authPage(lang, path.slice(1)));
+  }
+  if (method === "GET" && path.startsWith("/public/")) {
+    const file = normalize(join(ROOT, path));
+    if (!file.startsWith(join(ROOT, "public"))) return send(res, 404, "");
+    return serveFile(res, file, MIME[extname(file)] ?? "application/octet-stream");
+  }
+
+  if (method === "POST" && path === "/api/language") {
+    const body = await readJson(req);
+    const next = pickLang(body.language);
+    if (user) await sql("update users set language = $1 where id = $2", [next, user.id]);
+    return json(res, 200, { language: next }, { "set-cookie": cookie(req, "sf_lang", next, 365 * 86400, false) });
+  }
+
+  if (method === "POST" && (path === "/api/signup" || path === "/api/signin")) {
+    if (rateLimited(`${path}:${clientIp(req)}`, path === "/api/signin" ? 10 : 5)) return json(res, 429, { error: "rate" });
+    const body = await readJson(req, 10_000);
+    const email = normalizeEmail(body.email);
+    const password = String(body.password ?? "");
+    if (!isValidEmail(email)) return json(res, 400, { error: path === "/api/signup" ? "email" : "invalid" });
+    let row;
+    if (path === "/api/signup") {
+      if (password.length < 8 || password.length > 200) return json(res, 400, { error: "password" });
+      const hash = await hashPassword(password);
+      const rows = await sql(
+        "insert into users (email, password_hash, language) values ($1, $2, $3) on conflict (email) do nothing returning id, onboarded",
+        [email, hash, pickLang(body.language ?? lang)],
+      );
+      if (!rows[0]) return json(res, 409, { error: "taken" });
+      row = rows[0];
+      await sql("insert into alert_settings (user_id, email) values ($1, $2) on conflict do nothing", [row.id, email]);
+    } else {
+      const rows = await sql("select id, password_hash, onboarded from users where email = $1", [email]);
+      const ok = rows[0] ? await verifyPassword(password, rows[0].password_hash) : await verifyPassword(password, "scrypt$16384$8$1$AAAAAAAAAAAAAAAAAAAAAA==$" + "A".repeat(86) + "==").then(() => false);
+      if (!ok) return json(res, 401, { error: "invalid" });
+      row = rows[0];
+    }
+    const session = await createSession(row.id);
+    return json(res, 200, { redirect: row.onboarded ? "/app" : "/onboarding" }, { "set-cookie": cookie(req, SESSION_COOKIE, session.token, session.maxAge) });
+  }
+
+  if (method === "POST" && path === "/signout") {
+    await destroySession(cookies[SESSION_COOKIE]);
+    return redirect(res, "/signin", { "set-cookie": cookie(req, SESSION_COOKIE, "", 0) });
+  }
+
+  // Everything below requires a session.
+  if (!user) {
+    if (path.startsWith("/api/")) return json(res, 401, { error: "unauthorized" });
+    return redirect(res, "/signin");
+  }
+
+  if (method === "GET" && (path === "/onboarding" || path === "/settings")) {
+    const portfolio = await loadPortfolio(user.id);
+    const settings = await getAlertSettings(user.id);
+    return html(res, settingsPage(user, portfolio, settings, path === "/onboarding" && !user.onboarded));
+  }
+  if (method === "GET" && path === "/app") {
+    if (!user.onboarded) return redirect(res, "/onboarding");
+    return serveFile(res, join(ROOT, "index.html"), "text/html; charset=utf-8");
+  }
+
+  if (method === "GET" && path === "/api/me") {
+    return json(res, 200, { email: user.email, mode: user.display_mode, language: user.language });
+  }
+  if (method === "GET" && path === "/api/portfolio") {
+    return json(res, 200, await loadPortfolio(user.id));
+  }
+  if (method === "PUT" && path === "/api/portfolio") {
+    const body = await readJson(req);
+    const data = sanitizePortfolio(body, user.display_mode);
+    await savePortfolio(user.id, data);
+    return json(res, 200, { ok: true });
+  }
+
+  if (method === "POST" && path === "/api/settings/portfolio") {
+    const body = await readJson(req);
+    const mode = body.mode === "percent" ? "percent" : "usd";
+    const existing = await loadPortfolio(user.id);
+    const byTicker = new Map((existing.holdings ?? []).map((h) => [h.ticker, h]));
+    const holdings = (Array.isArray(body.holdings) ? body.holdings : []).map((r) => {
+      const ticker = String(r.ticker ?? "").trim().toUpperCase();
+      const prev = byTicker.get(ticker) ?? {};
+      return { ...prev, ticker, name: String(r.name ?? prev.name ?? "").slice(0, 80) || undefined, value: Number(r.value) || 0, targetPct: Number(r.targetPct) || 0 };
+    }).filter((h) => h.ticker);
+    if (!holdings.length) return json(res, 400, { error: "no_holdings" });
+    const next = { ...existing, holdings };
+    if (mode === "usd") {
+      const invested = Number(body.netInvestedCapital);
+      next.netInvestedCapital = invested > 0 ? invested : Math.round(holdings.reduce((s, h) => s + h.value, 0) * (41500 / 48250) * 100) / 100;
+      if (user.display_mode === "percent") {
+        delete next.dcaAmount;
+        delete next.softRebalanceMonthly;
+      }
+    } else if (user.display_mode === "usd") {
+      delete next.dcaAmount;
+      delete next.softRebalanceMonthly;
+    }
+    await sql("update users set display_mode = $1, onboarded = true where id = $2", [mode, user.id]);
+    await savePortfolio(user.id, sanitizePortfolio(next, mode));
+    return json(res, 200, { ok: true });
+  }
+
+  if (method === "GET" && path === "/api/quotes") {
+    const portfolio = await loadPortfolio(user.id);
+    const tickers = (portfolio.holdings ?? []).map((h) => h.ticker).slice(0, 30);
+    const out = {};
+    await Promise.all(tickers.map(async (ticker) => {
+      try {
+        const hist = await getPriceHistory(ticker);
+        const last = hist.price;
+        const prev = hist.points.at(-2)?.close;
+        out[ticker] = { dailyChangePct: prev ? ((last / prev) - 1) * 100 : null, asOf: hist.points.at(-1)?.date, ...(user.display_mode === "usd" ? { price: last } : {}) };
+      } catch {
+        out[ticker] = null;
+      }
+    }));
+    return json(res, 200, out);
+  }
+
+  if (method === "POST" && path === "/api/alerts/settings") {
+    const b = await readJson(req, 20_000);
+    const email = normalizeEmail(b.email);
+    if (!isValidEmail(email)) return json(res, 400, { error: "email", message: t(lang, "errEmail") });
+    const clamp = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
+    await getAlertSettings(user.id);
+    await sql(
+      `update alert_settings set email = $2, enabled = $3, drop_pct = $4, window_days = $5, min_roic = $6,
+         max_net_debt_to_fcf = $7, max_margin_decline_bps = $8,
+         resend_api_key = coalesce($9, resend_api_key), updated_at = now()
+       where user_id = $1`,
+      [user.id, email, Boolean(b.enabled), clamp(b.drop_pct, 0.5, 90, 7), Math.round(clamp(b.window_days, 1, 60, 5)), clamp(b.min_roic, 0, 100, 12),
+        clamp(b.max_net_debt_to_fcf, 0, 50, 3), clamp(b.max_margin_decline_bps, 0, 2000, 200),
+        typeof b.resend_api_key === "string" && b.resend_api_key.trim() ? b.resend_api_key.trim().slice(0, 200) : null],
+    );
+    return json(res, 200, { ok: true });
+  }
+  if (method === "POST" && (path === "/api/alerts/test" || path === "/api/alerts/run")) {
+    if (rateLimited(`${path}:${user.id}`, 10)) return json(res, 429, { error: "rate", message: t(lang, "errRate") });
+    try {
+      if (path === "/api/alerts/test") return json(res, 200, await sendTestAlert(user.id));
+      return json(res, 200, await evaluateUser(user.id, { force: true }));
+    } catch (error) {
+      if (error instanceof EmailNotConfigured) return json(res, 400, { error: "email_not_configured" });
+      return json(res, 502, { error: "send_failed", message: error.message });
+    }
+  }
+  if (method === "GET" && path === "/api/alerts/events") {
+    return json(res, 200, await sql("select ticker, status, error, created_at from alert_events where user_id = $1 order by created_at desc limit 20", [user.id]));
+  }
+
+  return send(res, 404, "Not found", { "content-type": "text/plain" });
+}
+
+createServer((req, res) => {
+  handle(req, res).catch((error) => {
+    console.error(`${req.method} ${req.url}: ${error.message}`);
+    if (!res.headersSent) json(res, error.status ?? 500, { error: "server_error" });
+  });
+}).listen(PORT, () => {
+  console.log(`SignalFolio listening on :${PORT}`);
+  if (process.env.DISABLE_ALERT_SCHEDULER !== "1") startScheduler();
+});

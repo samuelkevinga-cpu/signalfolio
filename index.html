@@ -62,6 +62,11 @@
       animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
+    /* Phones: keep table rows on one line and let their wrappers scroll sideways */
+    @media (max-width: 640px) {
+      table th, table td { white-space: nowrap; }
+    }
+
     /* Subtle custom scrollbars */
     ::-webkit-scrollbar {
       width: 6px;
@@ -80,16 +85,19 @@
   </style>
 </head>
 <body class="bg-[#FAFAFA] text-zinc-900 min-h-screen flex flex-col selection:bg-zinc-900 selection:text-white">
+  <div id="sf-boot-overlay" class="fixed inset-0 z-[100] bg-[#FAFAFA] flex items-center justify-center">
+    <div class="w-8 h-8 rounded-full border-2 border-zinc-300 border-t-zinc-900 animate-spin" role="status" aria-label="Loading"></div>
+  </div>
 
   <!-- ======================================================================= -->
   <!-- TOP NAVIGATION BAR (Strictly Capped at 5 Top-Level Tabs)                -->
   <!-- ======================================================================= -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+  <header class="relative sm:sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
+    <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex flex-wrap items-center justify-between gap-3 py-3 xl:h-16 xl:py-0">
         
         <!-- Left: Brand + 5 Top-Level Navigation Tabs -->
-        <div class="flex items-center gap-3 sm:gap-5 flex-wrap">
+        <div class="flex items-center gap-3 sm:gap-5 flex-wrap w-full sm:w-auto">
           <!-- Brand Logo -->
           <button onclick="switchTab('dashboard')" class="flex items-center gap-2.5 text-left focus:outline-none group">
             <div class="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center shadow-2xs group-hover:bg-zinc-800 transition-colors">
@@ -102,7 +110,7 @@
           </button>
 
           <!-- 5 Top-Level Tabs -->
-          <nav aria-label="Primary Navigation" class="flex items-center bg-zinc-100/90 p-1 rounded-lg border border-zinc-200/70 flex-wrap gap-0.5">
+          <nav aria-label="Primary Navigation" class="flex items-center bg-zinc-100/90 p-1 rounded-lg border border-zinc-200/70 gap-0.5 w-full sm:w-auto overflow-x-auto whitespace-nowrap sm:flex-wrap">
             <button
               id="tab-btn-dashboard"
               onclick="switchTab('dashboard')"
@@ -148,7 +156,7 @@
         </div>
 
         <!-- Right: Top-Right Header Action Buttons ("Deploy Cash" & "Soft Rebalance") -->
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
           <button
             onclick="openSoftRebalanceDrawer()"
             class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 text-xs sm:text-[13px] font-medium transition-colors shadow-2xs"
@@ -173,6 +181,23 @@
             </svg>
             <span>Deploy Cash</span>
           </button>
+
+          <div class="absolute right-4 top-3 sm:static flex items-center gap-1.5">
+            <label for="sf-lang-select" class="sr-only">Language</label>
+            <select id="sf-lang-select" translate="no" aria-label="Language" onchange="SF.setLanguage(this.value)" class="h-8 pl-2 pr-6 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 focus:outline-none focus:border-zinc-900">
+              <option value="en">EN</option>
+              <option value="es">ES</option>
+              <option value="pt">PT</option>
+            </select>
+            <a href="/settings" id="sf-settings-link" title="Settings" aria-label="Settings" class="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+            </a>
+            <form method="post" action="/signout" class="m-0">
+              <button type="submit" id="sf-signout" title="Sign out" aria-label="Sign out" class="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-zinc-200 bg-white hover:bg-rose-50 text-zinc-700 hover:text-rose-700">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>
+              </button>
+            </form>
+          </div>
         </div>
 
       </div>
@@ -189,7 +214,7 @@
       <!-- Core Financial Telemetry -->
       <div class="flex flex-wrap items-center gap-4 sm:gap-6 tabular-nums">
         <div>
-          <span class="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block">Portfolio Value</span>
+          <span id="strip-value-label" class="text-[11px] font-medium uppercase tracking-wider text-zinc-400 block">Portfolio Value</span>
           <span id="strip-portfolio-value" class="text-base sm:text-lg font-bold text-zinc-900 font-mono mt-0.5 block">$48,250.00</span>
         </div>
 
@@ -542,9 +567,9 @@
                 <option value="New Position">New Position</option>
               </select>
             </div>
-            <div>
+            <div id="dec-price-wrap">
               <label class="block text-[11px] font-medium text-zinc-600 mb-1">Stock Price ($)</label>
-              <input id="dec-price" type="number" step="0.01" required placeholder="452.10" class="w-full px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-mono tabular-nums focus:outline-none focus:border-zinc-900" />
+              <input id="dec-price" type="number" step="0.01" placeholder="452.10" class="w-full px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-mono tabular-nums focus:outline-none focus:border-zinc-900" />
             </div>
             <div>
               <label class="block text-[11px] font-medium text-zinc-600 mb-1">Fwd P/E at Entry</label>
@@ -774,6 +799,8 @@
   <!-- ======================================================================= -->
   <!-- JAVASCRIPT APPLICATION STATE & INTERACTIVE CONTROLLERS                  -->
   <!-- ======================================================================= -->
+  <script src="/public/i18n.js"></script>
+  <script src="/public/app-bridge.js"></script>
   <script>
     // Muted, institutional color palette for the segmented bar
     const SEGMENT_COLORS = [
@@ -1472,6 +1499,26 @@
       }).format(num);
     }
 
+    // Privacy mode: holding values are portfolio weights (they sum to 100), so every
+    // "amount" is a share of the portfolio and must never be rendered as dollars.
+    function isPctMode() {
+      return window.SF?.mode === 'percent';
+    }
+
+    function fmtAmt(num) {
+      return isPctMode() ? `${Number(num).toFixed(2)}% of portfolio` : formatCurrency(num);
+    }
+
+    function todayLabel() {
+      return new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+    }
+
+    function postMortemLabel() {
+      const d = new Date();
+      d.setMonth(d.getMonth() + 6);
+      return `6M Post-Mortem Scheduled: ${d.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })} (Tracking vs SPY & QQQ)`;
+    }
+
     function formatSignedPct(num) {
       const rounded = Math.round(num * 10) / 10;
       if (Math.abs(rounded) < 0.05) return '0.0%';
@@ -1509,8 +1556,19 @@
     // =========================================================================
     function renderSummaryStrip() {
       const total = getPortfolioTotal();
-      document.getElementById('strip-portfolio-value').textContent = formatCurrency(total);
-      document.getElementById('strip-today-return').textContent = `+${state.dailyChangePct.toFixed(2)}% / +${formatCurrency(state.dailyChangeUsd)}`;
+      const dayPct = Number(state.dailyChangePct) || 0;
+      const daySign = dayPct >= 0 ? '+' : '-';
+      const todayEl = document.getElementById('strip-today-return');
+      todayEl.className = `text-xs sm:text-sm font-semibold font-mono ${dayPct >= 0 ? 'text-emerald-700' : 'text-rose-700'} mt-0.5 block`;
+      if (isPctMode()) {
+        document.getElementById('strip-value-label').textContent = 'Display Mode';
+        document.getElementById('strip-portfolio-value').textContent = 'Privacy · % only';
+        todayEl.textContent = `${daySign}${Math.abs(dayPct).toFixed(2)}%`;
+      } else {
+        document.getElementById('strip-value-label').textContent = 'Portfolio Value';
+        document.getElementById('strip-portfolio-value').textContent = formatCurrency(total);
+        todayEl.textContent = `${daySign}${Math.abs(dayPct).toFixed(2)}% / ${daySign}${formatCurrency(Math.abs(total * dayPct / 100))}`;
+      }
       document.getElementById('strip-holdings-count').textContent = `${state.holdings.length}`;
 
       const flaggedCount = getFlaggedRiskHoldings().length;
@@ -1594,7 +1652,7 @@
         seg.style.width = `${Math.max(actualPct, 2)}%`;
         seg.style.backgroundColor = color;
         seg.className = 'h-full first:rounded-l-full last:rounded-r-full transition-all duration-300 cursor-pointer hover:opacity-85';
-        seg.title = `${h.ticker}: ${actualPct.toFixed(1)}% (${formatCurrency(h.value)})`;
+        seg.title = isPctMode() ? `${h.ticker}: ${actualPct.toFixed(1)}%` : `${h.ticker}: ${actualPct.toFixed(1)}% (${formatCurrency(h.value)})`;
         seg.onclick = () => openHoldingDetailDrawer(h.ticker);
         bar.appendChild(seg);
 
@@ -2081,6 +2139,8 @@
       const dollarBtn = document.getElementById('perf-mode-dollar');
       const togglesWrap = document.getElementById('perf-benchmark-toggles');
       const subtitleEl = document.getElementById('perf-chart-subtitle');
+      dollarBtn.classList.toggle('hidden', isPctMode());
+      if (isPctMode()) state.perfViewMode = 'benchmark';
 
       if (state.perfViewMode === 'benchmark') {
         benchBtn.className = 'px-3 py-1.5 rounded-md text-xs font-semibold bg-white text-zinc-900 shadow-2xs transition-all';
@@ -2335,6 +2395,7 @@
     // Decision Journal Rendering & Inline Form
     function toggleNewDecisionForm() {
       document.getElementById('new-decision-form').classList.toggle('hidden');
+      document.getElementById('dec-price-wrap').classList.toggle('hidden', isPctMode());
     }
 
     function handleLogDecisionSubmit(event) {
@@ -2345,17 +2406,17 @@
       const pe = parseFloat(document.getElementById('dec-pe').value);
       const rationale = document.getElementById('dec-rationale').value.trim();
 
-      if (!ticker || isNaN(price) || isNaN(pe) || !rationale) return;
+      if (!ticker || (!isPctMode() && isNaN(price)) || isNaN(pe) || !rationale) return;
 
       state.decisionJournal.unshift({
         id: `dec-${Date.now()}`,
-        date: 'Nov 26, 2026',
+        date: todayLabel(),
         ticker,
         actionType,
-        priceAtEntry: formatCurrency(price),
+        priceAtEntry: isPctMode() ? null : formatCurrency(price),
         fwdPeAtEntry: `${pe.toFixed(1)}x`,
         rationale,
-        postMortemLabel: '6M Post-Mortem Scheduled: May 26, 2027 (Tracking vs SPY & QQQ)',
+        postMortemLabel: postMortemLabel(),
         postMortemTone: 'zinc'
       });
 
@@ -2388,7 +2449,7 @@
               </div>
 
               <div class="flex items-center gap-3 text-xs font-mono text-zinc-500 mb-2 tabular-nums">
-                <span>Price: <strong class="text-zinc-800">${entry.priceAtEntry}</strong></span>
+                ${entry.priceAtEntry && !isPctMode() ? `<span>Price: <strong class="text-zinc-800">${entry.priceAtEntry}</strong></span>` : ''}
                 <span>·</span>
                 <span>Fwd P/E: <strong class="text-zinc-800">${entry.fwdPeAtEntry}</strong></span>
               </div>
@@ -2816,9 +2877,17 @@
       showDrawer();
     }
 
+    function getDcaAmount() {
+      return isPctMode()
+        ? Math.min(100, Math.max(0.1, Number(state.dcaAmount) || 1.25))
+        : Math.max(50, Number(state.dcaAmount) || 600);
+    }
+
     function renderDeployCashDrawer() {
       const total = getPortfolioTotal();
-      const amount = Math.max(50, Number(state.dcaAmount) || 600);
+      const amount = getDcaAmount();
+      const pct = isPctMode();
+      const presets = pct ? [1, 2.5, 5] : [600, 1200, 2500];
 
       // Compute underweight holdings
       const underweight = state.holdings
@@ -2842,7 +2911,7 @@
       const newTotal = total + amount;
       const allocations = scored.map(h => {
         const dollarAlloc = weightedSum > 0 ? (h.score / weightedSum) * amount : 0;
-        const estShares = dollarAlloc / h.sharePrice;
+        const estShares = h.sharePrice ? dollarAlloc / h.sharePrice : 0;
         const postPct = ((h.value + dollarAlloc) / newTotal) * 100;
         return { ...h, dollarAlloc, estShares, postPct };
       });
@@ -2859,23 +2928,22 @@
         <!-- Dollar Amount Input + Strategy Toggle -->
         <div class="p-4 rounded-xl bg-[#FAFAFA] border border-zinc-200 space-y-3.5">
           <div>
-            <label for="dca-amount-input" class="block text-xs font-semibold text-zinc-800 mb-1.5">Cash Amount to Deploy ($)</label>
-            <div class="flex items-center gap-2">
-              <div class="relative flex-1">
-                <span class="absolute left-3 top-2 text-sm text-zinc-400 font-mono">$</span>
+            <label for="dca-amount-input" class="block text-xs font-semibold text-zinc-800 mb-1.5">${pct ? 'New Cash to Deploy (% of portfolio)' : 'Cash Amount to Deploy ($)'}</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative flex-1 min-w-[7rem]">
+                <span class="absolute left-3 top-2 text-sm text-zinc-400 font-mono">${pct ? '%' : '$'}</span>
                 <input
                   id="dca-amount-input"
                   type="number"
-                  min="50"
-                  step="50"
+                  inputmode="decimal"
+                  min="${pct ? 0.1 : 50}"
+                  step="${pct ? 0.1 : 50}"
                   value="${amount}"
                   oninput="updateDcaAmount(this.value)"
                   class="w-full pl-7 pr-3 py-1.5 rounded-lg border border-zinc-300 bg-white text-sm font-mono font-bold text-zinc-900 tabular-nums focus:outline-none focus:border-zinc-900"
                 />
               </div>
-              <button type="button" onclick="updateDcaAmount(600)" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-mono font-medium">$600</button>
-              <button type="button" onclick="updateDcaAmount(1200)" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-mono font-medium">$1,200</button>
-              <button type="button" onclick="updateDcaAmount(2500)" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-mono font-medium">$2,500</button>
+              ${presets.map(v => `<button type="button" onclick="updateDcaAmount(${v})" class="px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-mono font-medium">${pct ? v + '%' : '$' + v.toLocaleString('en-US')}</button>`).join('')}
             </div>
           </div>
 
@@ -2906,7 +2974,7 @@
         <div class="space-y-2.5">
           <div class="flex items-center justify-between text-xs">
             <span class="font-semibold text-zinc-900">Recommended Order Split (${allocations.length} Underweight Holdings)</span>
-            <span class="font-mono text-zinc-500 tabular-nums">Total: ${formatCurrency(amount)}</span>
+            <span class="font-mono text-zinc-500 tabular-nums">Total: ${fmtAmt(amount)}</span>
           </div>
 
           ${allocations.length === 0
@@ -2924,8 +2992,8 @@
                   </div>
                 </div>
                 <div class="text-right">
-                  <div class="text-sm font-bold font-mono text-emerald-700">+${formatCurrency(a.dollarAlloc)}</div>
-                  <div class="text-[11px] font-mono text-zinc-500">~${a.estShares.toFixed(2)} shares @ $${a.sharePrice.toFixed(2)}</div>
+                  <div class="text-sm font-bold font-mono text-emerald-700">+${pct ? ((a.dollarAlloc / amount) * 100).toFixed(1) + '% of new cash' : formatCurrency(a.dollarAlloc)}</div>
+                  ${pct || !a.sharePrice ? '' : `<div class="text-[11px] font-mono text-zinc-500">~${a.estShares.toFixed(2)} shares @ $${a.sharePrice.toFixed(2)}</div>`}
                 </div>
               </div>
             `).join('')
@@ -2940,7 +3008,7 @@
             onclick="executeDcaDeployment()"
             class="px-4 py-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold transition-colors"
           >
-            Execute &amp; Log to Journal (${formatCurrency(amount)})
+            Execute &amp; Log to Journal (${fmtAmt(amount)})
           </button>
         </div>
       `;
@@ -2959,7 +3027,7 @@
 
     function executeDcaDeployment() {
       const total = getPortfolioTotal();
-      const amount = Math.max(50, Number(state.dcaAmount) || 600);
+      const amount = getDcaAmount();
 
       const underweight = state.holdings
         .map(h => {
@@ -2985,25 +3053,27 @@
       underweight.forEach(item => {
         const alloc = (item.score / weightedSum) * amount;
         item.ref.value = Math.round((item.ref.value + alloc) * 100) / 100;
-        summaryParts.push(`${item.ref.ticker} +${formatCurrency(alloc)}`);
+        summaryParts.push(`${item.ref.ticker} +${fmtAmt(alloc)}`);
 
         state.decisionJournal.unshift({
           id: `dec-${Date.now()}-${item.ref.ticker}`,
-          date: 'Nov 26, 2026',
+          date: todayLabel(),
           ticker: item.ref.ticker,
           actionType: 'Buy Zone Deployment',
-          priceAtEntry: formatCurrency(item.ref.sharePrice),
+          priceAtEntry: isPctMode() || !item.ref.sharePrice ? null : formatCurrency(item.ref.sharePrice),
           fwdPeAtEntry: `${item.ref.fwdPe.toFixed(1)}x`,
-          rationale: `Smart Cash DCA routed ${formatCurrency(alloc)} (${(alloc / item.ref.sharePrice).toFixed(2)} sh) while underweight at ${item.ref.fwdPe.toFixed(1)}x Fwd P/E.`,
-          postMortemLabel: '6M Post-Mortem Scheduled: May 26, 2027 (Tracking vs SPY & QQQ)',
+          rationale: isPctMode() || !item.ref.sharePrice
+            ? `Smart Cash DCA routed ${fmtAmt(alloc)} while underweight at ${item.ref.fwdPe.toFixed(1)}x Fwd P/E.`
+            : `Smart Cash DCA routed ${formatCurrency(alloc)} (${(alloc / item.ref.sharePrice).toFixed(2)} sh) while underweight at ${item.ref.fwdPe.toFixed(1)}x Fwd P/E.`,
+          postMortemLabel: postMortemLabel(),
           postMortemTone: 'zinc'
         });
       });
 
-      state.netInvestedCapital += amount;
+      if (!isPctMode()) state.netInvestedCapital += amount;
       renderAll();
       closeDrawer();
-      showToast(`Deployed ${formatCurrency(amount)} (${summaryParts.join(', ')}) & logged to Decision Journal.`);
+      showToast(`Deployed ${fmtAmt(amount)} (${summaryParts.join(', ')}) & logged to Decision Journal.`);
     }
 
     // =========================================================================
@@ -3016,7 +3086,10 @@
 
     function renderSoftRebalanceDrawer() {
       const total = getPortfolioTotal();
-      const monthly = Math.max(100, Number(state.softRebalanceMonthly) || 600);
+      const pct = isPctMode();
+      const monthly = pct
+        ? Math.min(20, Math.max(0.1, Number(state.softRebalanceMonthly) || 1.25))
+        : Math.max(100, Number(state.softRebalanceMonthly) || 600);
 
       // Identify most overweight holding (MSFT at 24.5% vs 20.0% = +4.5% / $2,171.25 excess)
       const msft = state.holdings.find(h => h.ticker === 'MSFT') || state.holdings[0];
@@ -3045,7 +3118,7 @@
             <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-amber-100 text-amber-800 border border-amber-300/70">+${excessPct.toFixed(1)}% Overweight</span>
           </div>
           <p class="text-xs text-amber-900">
-            Currently <strong>${actualPct.toFixed(1)}%</strong> (${formatCurrency(msft.value)}) vs. <strong>${msft.targetPct.toFixed(1)}%</strong> target — an excess of <strong class="font-mono">${formatCurrency(excessDollars)}</strong>.
+            Currently <strong>${actualPct.toFixed(1)}%</strong>${pct ? '' : ` (${formatCurrency(msft.value)})`} vs. <strong>${msft.targetPct.toFixed(1)}%</strong> target — an excess of <strong class="font-mono">${fmtAmt(excessDollars)}</strong>.
           </p>
         </div>
 
@@ -3057,7 +3130,7 @@
               <span class="px-2 py-0.5 rounded text-[10px] font-semibold uppercase bg-zinc-100 text-zinc-600">Option A · Traditional</span>
               <h4 class="text-sm font-bold text-zinc-900 mt-2">Hard Rebalance (Sell)</h4>
               <p class="text-xs text-zinc-500 mt-1 leading-relaxed">
-                Immediately sell <strong class="font-mono text-zinc-800">${formatCurrency(excessDollars)}</strong> of ${msft.ticker} and buy BRK.B / GOOGL.
+                Immediately sell <strong class="font-mono text-zinc-800">${fmtAmt(excessDollars)}</strong> of ${msft.ticker} and buy BRK.B / GOOGL.
               </p>
             </div>
             <div class="pt-3 border-t border-zinc-100 space-y-1 text-xs">
@@ -3067,7 +3140,7 @@
               </div>
               <div class="flex justify-between">
                 <span class="text-zinc-500">Est. Cap Gains Tax Drag:</span>
-                <span class="font-mono font-bold text-rose-600">-${formatCurrency(estTaxDrag)}</span>
+                <span class="font-mono font-bold text-rose-600">-${fmtAmt(estTaxDrag)}</span>
               </div>
             </div>
           </div>
@@ -3088,7 +3161,7 @@
               </div>
               <div class="flex justify-between">
                 <span class="text-zinc-600">Capital Gains Tax Drag:</span>
-                <span class="font-mono font-bold text-emerald-700">$0.00 (100% Saved)</span>
+                <span class="font-mono font-bold text-emerald-700">${pct ? '0.00%' : '$0.00'} (100% Saved)</span>
               </div>
             </div>
           </div>
@@ -3097,21 +3170,21 @@
         <!-- Monthly Contribution Simulator -->
         <div class="p-4 rounded-xl bg-[#FAFAFA] border border-zinc-200 space-y-2 tabular-nums">
           <div class="flex items-center justify-between text-xs">
-            <label for="soft-monthly-input" class="font-semibold text-zinc-800">Monthly New Cash Contribution</label>
-            <span class="font-mono font-bold text-zinc-900">${formatCurrency(monthly)} / mo</span>
+            <label for="soft-monthly-input" class="font-semibold text-zinc-800">${pct ? 'Monthly New Cash (% of portfolio)' : 'Monthly New Cash Contribution'}</label>
+            <span class="font-mono font-bold text-zinc-900">${fmtAmt(monthly)} / mo</span>
           </div>
           <input
             id="soft-monthly-input"
             type="range"
-            min="200"
-            max="3000"
-            step="100"
+            min="${pct ? 0.2 : 200}"
+            max="${pct ? 6 : 3000}"
+            step="${pct ? 0.1 : 100}"
             value="${monthly}"
             oninput="updateSoftRebalanceMonthly(this.value)"
             class="w-full accent-zinc-900 cursor-pointer"
           />
           <p class="text-[11px] text-zinc-500">
-            At <strong class="font-mono text-zinc-700">${formatCurrency(monthly)}/mo</strong> routed to underweight holdings, ${msft.ticker} dilutes from ${actualPct.toFixed(1)}% down to ${msft.targetPct.toFixed(1)}% in <strong>~${monthsToDilute} months</strong> without selling a single share.
+            At <strong class="font-mono text-zinc-700">${fmtAmt(monthly)}/mo</strong> routed to underweight holdings, ${msft.ticker} dilutes from ${actualPct.toFixed(1)}% down to ${msft.targetPct.toFixed(1)}% in <strong>~${monthsToDilute} months</strong> without selling a single share.
           </p>
         </div>
       `;
@@ -3130,25 +3203,25 @@
     }
 
     function updateSoftRebalanceMonthly(val) {
-      state.softRebalanceMonthly = Math.max(100, parseFloat(val) || 600);
+      state.softRebalanceMonthly = isPctMode() ? Math.max(0.1, parseFloat(val) || 1.25) : Math.max(100, parseFloat(val) || 600);
       renderSoftRebalanceDrawer();
     }
 
     function activateSoftRebalancePlan(ticker, months) {
       state.decisionJournal.unshift({
         id: `dec-${Date.now()}`,
-        date: 'Nov 26, 2026',
+        date: todayLabel(),
         ticker,
         actionType: 'Target Rebalance',
-        priceAtEntry: formatCurrency(state.holdings.find(h => h.ticker === ticker)?.sharePrice || 428.50),
+        priceAtEntry: isPctMode() ? null : formatCurrency(state.holdings.find(h => h.ticker === ticker)?.sharePrice || 428.50),
         fwdPeAtEntry: `${state.holdings.find(h => h.ticker === ticker)?.fwdPe.toFixed(1) || '30.8'}x`,
         rationale: `Initiated tax-free Soft Rebalance: paused ${ticker} buys for ~${months} months while routing new cash to Buy Zones.`,
-        postMortemLabel: '6M Post-Mortem Scheduled: May 26, 2027 (Tracking vs SPY & QQQ)',
+        postMortemLabel: postMortemLabel(),
         postMortemTone: 'zinc'
       });
       renderDecisionJournal();
       closeDrawer();
-      showToast(`Activated Soft Rebalance plan (pausing ${ticker} buys for ~${months} mos, $0 tax drag).`);
+      showToast(`Activated Soft Rebalance plan (pausing ${ticker} buys for ~${months} mos, ${isPctMode() ? 'no' : '$0'} tax drag).`);
     }
 
     // =========================================================================
@@ -3176,15 +3249,15 @@
           <span class="text-xs font-medium px-2 py-0.5 rounded-md bg-zinc-100 text-zinc-600">${h.sectorDetail}</span>
           ${inBuyZone ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-emerald-600 text-white">BUY ZONE</span>' : ''}
         </div>
-        <p class="text-xs text-zinc-500 mt-0.5">${h.name} · ${formatCurrency(h.sharePrice)} / share</p>
+        <p class="text-xs text-zinc-500 mt-0.5">${h.name}${isPctMode() || !h.sharePrice ? '' : ` · ${formatCurrency(h.sharePrice)} / share`}</p>
       `;
 
       document.getElementById('drawer-body').innerHTML = `
         <!-- Position Allocation & Valuation Summary -->
         <div class="p-4 rounded-xl bg-[#FAFAFA] border border-zinc-200 space-y-3 tabular-nums">
           <div class="flex items-center justify-between">
-            <span class="text-xs text-zinc-500">Current Position Value</span>
-            <span class="text-base font-bold font-mono text-zinc-900">${formatCurrency(h.value)}</span>
+            <span class="text-xs text-zinc-500">${isPctMode() ? 'Current Portfolio Weight' : 'Current Position Value'}</span>
+            <span class="text-base font-bold font-mono text-zinc-900">${isPctMode() ? actualPct.toFixed(2) + '%' : formatCurrency(h.value)}</span>
           </div>
           <div class="grid grid-cols-3 gap-2 pt-2 border-t border-zinc-200/80 text-xs">
             <div>
@@ -3386,8 +3459,8 @@
         : `
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 text-xs">
-              <label class="text-zinc-500">Buy ($):</label>
-              <input id="opp-buy-amt" type="number" value="4000" min="100" step="100" class="w-24 px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-mono font-semibold" />
+              <label class="text-zinc-500">${isPctMode() ? 'Weight (%):' : 'Buy ($):'}</label>
+              <input id="opp-buy-amt" type="number" inputmode="decimal" value="${isPctMode() ? 8 : 4000}" min="${isPctMode() ? 0.5 : 100}" step="${isPctMode() ? 0.5 : 100}" class="w-24 px-2.5 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-mono font-semibold" />
               <label class="text-zinc-500">Target %:</label>
               <input id="opp-buy-target" type="number" value="8" min="1" max="50" class="w-16 px-2 py-1.5 rounded-lg border border-zinc-300 bg-white text-xs font-mono font-semibold" />
             </div>
@@ -3401,13 +3474,17 @@
     function addOpportunityToPortfolio(ticker) {
       const opp = state.opportunities.find(o => o.ticker === ticker);
       if (!opp) return;
-      const amt = Math.max(50, parseFloat(document.getElementById('opp-buy-amt')?.value || '4000'));
+      const rawAmt = parseFloat(document.getElementById('opp-buy-amt')?.value || (isPctMode() ? '8' : '4000'));
+      // In privacy mode the input is the new position's share of the portfolio after adding it.
+      const amt = isPctMode()
+        ? (() => { const w = Math.min(90, Math.max(0.5, rawAmt || 8)); return getPortfolioTotal() * w / (100 - w); })()
+        : Math.max(50, rawAmt || 4000);
       const target = Math.max(1, Math.min(100, parseFloat(document.getElementById('opp-buy-target')?.value || '8')));
 
       state.holdings.push({
         ticker: opp.ticker,
         name: opp.name,
-        sharePrice: 315.00,
+        sharePrice: isPctMode() ? undefined : 315.00,
         sectorGroup: opp.sectorGroup || 'Technology',
         sectorDetail: opp.sector,
         value: amt,
@@ -3440,23 +3517,23 @@
         }
       });
 
-      state.netInvestedCapital += amt;
+      if (!isPctMode()) state.netInvestedCapital += amt;
       state.decisionJournal.unshift({
         id: `dec-${Date.now()}`,
-        date: 'Nov 26, 2026',
+        date: todayLabel(),
         ticker: opp.ticker,
         actionType: 'New Position',
-        priceAtEntry: '$315.00',
+        priceAtEntry: isPctMode() ? null : '$315.00',
         fwdPeAtEntry: opp.fwdPe,
         rationale: `Added ${opp.name} from Opportunities at ${opp.fwdPe} Fwd P/E (+${(opp.historicalFcfCagr - opp.impliedFcfGrowth).toFixed(1)}% Reverse DCF margin of safety).`,
-        postMortemLabel: '6M Post-Mortem Scheduled: May 26, 2027 (Tracking vs SPY & QQQ)',
+        postMortemLabel: postMortemLabel(),
         postMortemTone: 'zinc'
       });
 
       renderAll();
       closeDrawer();
       switchTab('dashboard');
-      showToast(`Added ${opp.ticker} (${formatCurrency(amt)}) to Dashboard, Risk Radar & Decision Journal.`);
+      showToast(`Added ${opp.ticker} (${isPctMode() ? rawAmt + '%' : formatCurrency(amt)}) to Dashboard, Risk Radar & Decision Journal.`);
     }
 
     function removeHolding(ticker) {
@@ -3486,6 +3563,11 @@
     function openAddPositionModal() {
       document.getElementById('add-form-error').classList.add('hidden');
       document.getElementById('add-position-form').reset();
+      const valueInput = document.getElementById('input-value');
+      document.querySelector('label[for="input-value"]').textContent = isPctMode() ? 'Portfolio Weight (%)' : 'Position Value ($)';
+      valueInput.min = isPctMode() ? '0.5' : '50';
+      valueInput.max = isPctMode() ? '90' : '';
+      valueInput.placeholder = isPctMode() ? '8' : '4500.00';
       document.getElementById('add-modal-backdrop').classList.remove('hidden');
     }
 
@@ -3498,7 +3580,10 @@
       event.preventDefault();
       const ticker = document.getElementById('input-ticker').value.trim().toUpperCase();
       const name = document.getElementById('input-name').value.trim();
-      const value = parseFloat(document.getElementById('input-value').value);
+      const rawValue = parseFloat(document.getElementById('input-value').value);
+      const value = isPctMode() && rawValue > 0 && rawValue < 100
+        ? getPortfolioTotal() * rawValue / (100 - rawValue)
+        : rawValue;
       const targetPct = parseFloat(document.getElementById('input-target').value);
       const targetPe = parseFloat(document.getElementById('input-buy-zone').value);
       const errorBox = document.getElementById('add-form-error');
@@ -3518,7 +3603,7 @@
         state.holdings.push({
           ticker,
           name,
-          sharePrice: 150.00,
+          sharePrice: isPctMode() ? undefined : 150.00,
           sectorGroup: 'Technology',
           sectorDetail: 'Core Equities',
           value,
@@ -3552,10 +3637,10 @@
         });
       }
 
-      state.netInvestedCapital += value;
+      if (!isPctMode()) state.netInvestedCapital += value;
       closeAddPositionModal();
       renderAll();
-      showToast(`Added ${ticker} (${formatCurrency(value)}) to your portfolio.`);
+      showToast(`Added ${ticker} (${isPctMode() ? rawValue + '%' : formatCurrency(value)}) to your portfolio.`);
     }
 
     // Non-Intrusive Toast Notification
@@ -3592,9 +3677,11 @@
       renderAlertsPage();
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
+    window.addEventListener('DOMContentLoaded', async () => {
+      await window.SF.boot();
       switchTab('dashboard');
       renderAll();
+      window.SF.ready();
     });
   </script>
 </body>

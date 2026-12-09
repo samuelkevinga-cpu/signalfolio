@@ -1,0 +1,43 @@
+{
+  "es": {
+    "Performance": "Rendimiento",
+    "Deploy Cash": "Invertir efectivo",
+    "Holding": "Posición",
+    "Close": "Cerrar",
+    "Active Holdings": "Posiciones activas",
+    "Drift": "Desviación",
+    "{0} of portfolio": "{0} de la cartera",
+    "{0} of portfolio / mo": "{0} de la cartera / mes",
+    "{0} of portfolio/mo": "{0} de la cartera/mes",
+    "Allocation vs. Target & Buy Zones": "Asignación vs. objetivo y zonas de compra",
+    "{0} CEO Noise Filtered": "{0} ruidos del CEO filtrados",
+    "Dollar View ($)": "Vista en dólares ($)",
+    "Benchmark View (%)": "Vista vs. índice (%)",
+    "Privacy · % only": "Privado · solo %",
+    "Settings": "Configuración",
+    "Sign out": "Cerrar sesión",
+    "Loading": "Cargando",
+    "Language": "Idioma",
+    "Higher depreciation from technical infrastructure investments expected to modestly pressure Q{0} operating margin expansion.": "Se espera que una mayor depreciación por inversiones en infraestructura técnica presione ligeramente la expansión del margen operativo del T{0}.",
+    "No red flags; full earnings accretion from the {0}/{1} membership fee increase will build gradually through H{2} FY{3}.": "Sin señales de alerta; el aumento de la cuota de membresía de {0}/{1} se reflejará gradualmente en las ganancias durante el S{2} del FY{3}.",
+    "Zero share buybacks executed in Q{0} as management patiently awaits wider equity market discounts.": "Cero recompras de acciones en el T{0}, ya que la dirección espera con paciencia mayores descuentos en el mercado."
+  },
+  "pt": {
+    "Holding": "Posição",
+    "Deploy Cash": "Investir caixa",
+    "Drift": "Desvio",
+    "Portfolio Value": "Valor da carteira",
+    "Active Holdings": "Posições ativas",
+    "{0} of portfolio": "{0} da carteira",
+    "{0} of portfolio / mo": "{0} da carteira / mês",
+    "{0} of portfolio/mo": "{0} da carteira/mês",
+    "Allocation vs. Target & Buy Zones": "Alocação vs. meta e zonas de compra",
+    "Dollar View ($)": "Visão em dólares ($)",
+    "Benchmark View (%)": "Visão vs. índice (%)",
+    "Privacy · % only": "Privado · apenas %",
+    "Settings": "Configurações",
+    "Sign out": "Sair",
+    "Loading": "Carregando",
+    "Language": "Idioma"
+  }
+}
