@@ -37,8 +37,32 @@ async function call(path, body, method = body ? "POST" : "GET", extra = {}) {
   const text = await res.text();
   let data = text;
   try { data = JSON.parse(text); } catch {}
-  return { status: res.status, data, text };
+  return { status: res.status, data, text, location: res.headers.get("location") };
 }
+
+test("signed-out home is a short landing page", async () => {
+  const r = await call("/", null, "GET", { cookie: "", "accept-language": "en" });
+  assert.equal(r.status, 200);
+  assert.match(r.text, /A cold look at a portfolio from fundamentals and filing changes/);
+  assert.match(r.text, /Not investment advice/);
+  assert.match(r.text, /href="\/signup"/);
+  assert.match(r.text, /href="\/signin"/);
+  assert.match(r.text, /id="theme-select"/);
+  assert.match(r.text, /id="lang-select"/);
+  assert.doesNotMatch(r.text, /id="auth-form"/);
+  assert.match(r.text, /Real filings/);
+  assert.match(r.text, /Valuation vs its own history/);
+  assert.match(r.text, /Concentration/);
+  assert.match(r.text, /Watchlist/);
+  assert.match(r.text, /Alerts/);
+  const es = await call("/", null, "GET", { cookie: "", "accept-language": "es" });
+  assert.match(es.text, /Una mirada fría a una cartera/);
+  assert.match(es.text, /lang="es"/);
+  const pt = await call("/", null, "GET", { cookie: "", "accept-language": "pt" });
+  assert.match(pt.text, /Um olhar frio sobre uma carteira/);
+  const dark = await call("/", null, "GET", { cookie: "sf_theme=dark" });
+  assert.match(dark.text, /data-theme-pref="dark"/);
+});
 
 test("theme cookie is applied before sign-in", async () => {
   const r = await call("/signin", null, "GET", { cookie: "sf_theme=dark" });
@@ -107,6 +131,9 @@ test("theme changes are saved to the account", async () => {
 });
 
 test("dashboard shell has the theme, localized strings and no sample data", async () => {
+  const home = await call("/");
+  assert.equal(home.status, 303);
+  assert.equal(home.location, "/app");
   const r = await call("/app");
   assert.equal(r.status, 200);
   assert.match(r.text, /<html lang="en" data-theme-pref="light">/);

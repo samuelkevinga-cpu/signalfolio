@@ -147,8 +147,8 @@ const SELECT_CLS = "h-9 pl-2 pr-7 rounded-lg border border-zinc-200 bg-white tex
 
 function langSelect(lang) {
   return `<label class="sr-only" for="lang-select">${esc(t(lang, "language"))}</label>
-  <select id="lang-select" onchange="sfSetLang(this.value)" class="${SELECT_CLS}">
-    ${LANGS.map((l) => `<option value="${l}" ${l === lang ? "selected" : ""}>${l.toUpperCase()} · ${LANG_LABELS[l]}</option>`).join("")}
+  <select id="lang-select" onchange="sfSetLang(this.value)" title="${esc(LANG_LABELS[lang])}" class="${SELECT_CLS}">
+    ${LANGS.map((l) => `<option value="${l}" ${l === lang ? "selected" : ""}>${l.toUpperCase()}</option>`).join("")}
   </select>`;
 }
 
@@ -162,13 +162,13 @@ function themeSelect(lang) {
 
 const themeAttr = (pref) => (pref ? ` data-theme-pref="${pref}"` : "");
 
-function layout(lang, title, body, { headerRight = "", themePref = null, themeControl = true } = {}) {
+function layout(lang, title, body, { headerRight = "", themePref = null, themeControl = true, pageTitle = null } = {}) {
   return `<!DOCTYPE html>
 <html lang="${lang}"${themeAttr(themePref)}>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${esc(title)} · SignalFolio</title>
+  <title>${esc(pageTitle ?? `${title} · SignalFolio`)}</title>
   ${HEAD_META}
   ${THEME_HEAD}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -198,10 +198,10 @@ function layout(lang, title, body, { headerRight = "", themePref = null, themeCo
 </html>`;
 }
 
-const HEAD_META = `<meta name="description" content="SignalFolio — portfolio tracking with transparent, data-driven risk and quality screens across US, Mexico, Europe, Brazil and China. Information only, not investment advice." />
+const HEAD_META = `<meta name="description" content="A cold look at a portfolio from fundamentals and filing changes. Information only, not investment advice." />
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <meta property="og:title" content="SignalFolio" />
-  <meta property="og:description" content="Portfolio tracking with transparent, data-driven risk and quality screens." />
+  <meta property="og:description" content="A cold look at a portfolio from fundamentals and filing changes. Not investment advice." />
   <meta property="og:type" content="website" />`;
 
 function siteFooter(lang) {
@@ -244,6 +244,27 @@ function errorPage(lang, status, themePref = null) {
       <a href="/" class="mt-6 inline-flex px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold">${esc(L.goHome)}</a>
     </div>
   </main>`, { themePref });
+}
+
+const HOME_FEATURES = ["Filings", "Valuation", "Concentration", "Watch", "Alerts"];
+
+function homePage(lang, themePref) {
+  const features = HOME_FEATURES.map((key) => `<li class="rounded-xl border border-zinc-200 bg-white p-2.5 sm:p-3">
+        <h2 class="text-xs font-semibold tracking-tight">${esc(t(lang, `home${key}Title`))}</h2>
+        <p class="text-[11px] sm:text-xs text-zinc-500 leading-relaxed mt-1">${esc(t(lang, `home${key}Body`))}</p>
+      </li>`).join("");
+  return layout(lang, t(lang, "homeNote"), `
+  <main class="flex-1 flex flex-col justify-center px-4 sm:px-6 py-4 sm:py-6">
+    <div class="max-w-5xl mx-auto w-full">
+      <h1 class="text-2xl sm:text-4xl font-semibold tracking-tight leading-tight max-w-3xl">${esc(t(lang, "homeLead"))}</h1>
+      <p class="mt-3 text-sm font-medium text-zinc-500">${esc(t(lang, "homeNote"))}</p>
+      <div class="mt-6 flex flex-col sm:flex-row gap-2">
+        <a href="/signup" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold">${esc(t(lang, "signUp"))}</a>
+        <a href="/signin" class="inline-flex items-center justify-center px-5 py-2.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-sm font-semibold">${esc(t(lang, "signIn"))}</a>
+      </div>
+      <ul class="mt-5 sm:mt-8 grid grid-cols-2 lg:grid-cols-5 gap-2 sm:gap-3">${features}</ul>
+    </div>
+  </main>`, { themePref, pageTitle: "SignalFolio" });
 }
 
 function authPage(lang, kind, themePref) {
@@ -737,7 +758,7 @@ async function handle(req, res) {
     return serveFile(res, join(ROOT, "public", "favicon.svg"), "image/svg+xml", "public, max-age=86400");
   }
   if (method === "GET" && path === "/robots.txt") {
-    return send(res, 200, "User-agent: *\nAllow: /signin\nAllow: /signup\nAllow: /terms\nAllow: /privacy\nAllow: /disclaimer\nDisallow: /api/\nDisallow: /app\n", { "content-type": "text/plain" });
+    return send(res, 200, "User-agent: *\nAllow: /\nAllow: /signin\nAllow: /signup\nAllow: /terms\nAllow: /privacy\nAllow: /disclaimer\nDisallow: /api/\nDisallow: /app\n", { "content-type": "text/plain" });
   }
   if (method === "POST" && (path === "/cron/alerts" || path === "/cron/screen" || path === "/cron/filings")) {
     const secret = process.env.CRON_SECRET || "";
@@ -756,7 +777,10 @@ async function handle(req, res) {
     return html(res, legalPage(lang, path.slice(1), themePref));
   }
   const home = (u) => (!u.email_verified ? "/verify" : u.onboarded ? "/app" : "/onboarding");
-  if (method === "GET" && path === "/") return redirect(res, user ? home(user) : "/signin");
+  if (method === "GET" && path === "/") {
+    if (user) return redirect(res, home(user));
+    return html(res, homePage(lang, themePref));
+  }
   if (method === "GET" && (path === "/signin" || path === "/signup")) {
     if (user) return redirect(res, home(user));
     return html(res, authPage(lang, path.slice(1), themePref));
