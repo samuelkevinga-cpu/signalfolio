@@ -539,6 +539,7 @@
     el.innerHTML = `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">${renderAllocation()}${renderConcentration()}${renderEvents()}${renderNews()}</div>
       <div id="dashboard-opp-spotlight-banner"></div>`;
     window.SFResearch?.renderSpotlight();
+    window.SFFeatures?.afterOverview?.();
   }
 
   // ------------------------------------------------------------------ performance
@@ -1006,6 +1007,7 @@
 
   function renderTab() {
     const t = state.activeTab;
+    if (t === 'watchlist' && window.SFFeatures?.renderWatchlist) { window.SFFeatures.renderWatchlist(); return; }
     if (t === 'overview') renderOverview();
     else if (t === 'performance') renderPerformance();
     else if (t === 'risk-radar') window.renderRiskRadarPage?.();

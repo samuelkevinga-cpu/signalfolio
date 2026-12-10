@@ -145,9 +145,7 @@
         });
       }
 
-      const origOverview = h.renderOverview;
-      h.renderOverview = function patchedOverview() {
-        origOverview();
+      window.SFFeatures.afterOverview = () => {
         const el = document.getElementById('view-overview');
         if (!el || !state.holdings.length) return;
         const banner = el.querySelector('#dashboard-opp-spotlight-banner');
@@ -157,13 +155,7 @@
         if (banner) el.insertBefore(cardEl, banner);
         else el.appendChild(cardEl);
       };
-
-      const origTab = h.renderTab;
-      h.renderTab = function patchedTab() {
-        const t = state.activeTab;
-        if (t === 'watchlist') renderWatchlist();
-        else origTab();
-      };
+      window.SFFeatures.renderWatchlist = renderWatchlist;
 
       const origDrawer = window.openHoldingDetailDrawer;
       if (origDrawer) {
