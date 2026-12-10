@@ -678,7 +678,7 @@ async function handle(req, res) {
 
   if (method !== "GET" && method !== "HEAD" && !sameOrigin(req)) return json(res, 403, { error: "bad_origin" });
 
-  if (method === "GET" && path === "/healthz") return json(res, 200, { ok: true });
+  if (method === "GET" && path === "/healthz") return json(res, 200, { ok: true, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? null });
   if (method === "GET" && (path === "/favicon.svg" || path === "/favicon.ico")) {
     return serveFile(res, join(ROOT, "public", "favicon.svg"), "image/svg+xml", "public, max-age=86400");
   }
