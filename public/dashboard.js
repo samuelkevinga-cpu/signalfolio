@@ -1058,6 +1058,7 @@
     loadPerf('YTD');
     if (state.perfRange !== 'YTD') loadPerf(state.perfRange);
     window.SFResearch?.load();
+    window.SFFeatures?.loadSignals?.();
   }
 
   const SF = {
