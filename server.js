@@ -1006,6 +1006,7 @@ createServer((req, res) => {
   });
 }).listen(PORT, () => {
   console.log(`SignalFolio listening on :${PORT}`);
+  console.log(`[mail] provider: ${mailProvider() ?? "none (preview mode unless EMAIL_PREVIEW_CODES=0)"}`);
   if (process.env.DISABLE_ALERT_SCHEDULER !== "1") startScheduler();
   if (process.env.DISABLE_SCREEN_SCHEDULER !== "1") startScreenScheduler();
 });

@@ -16,8 +16,9 @@ With no `DATABASE_URL`, the server uses an embedded Postgres (PGlite) stored in 
 | Variable | Purpose |
 | --- | --- |
 | `DATABASE_URL` | Postgres connection string (optional locally) |
-| `RESEND_API_KEY` | Email via [Resend](https://resend.com) (`re_…`). One server-wide setting; users never enter keys |
-| `SMTP_URL` | Alternative to Resend, e.g. `smtps://user:app-password@smtp.gmail.com:465` |
+| `BREVO_API_KEY` | Email via the [Brevo](https://www.brevo.com) HTTPS API (`xkeysib-…`). Free 300/day, needs only a verified sender address. Recommended on Render free, which blocks outbound SMTP. One server-wide setting; users never enter keys |
+| `RESEND_API_KEY` | Email via [Resend](https://resend.com) (`re_…`); used if `BREVO_API_KEY` is unset |
+| `SMTP_URL` | Last fallback, e.g. `smtps://user:app-password@smtp.gmail.com:465`. Does not work on hosts that block SMTP ports (Render free) |
 | `MAIL_FROM` | Sender, e.g. `SignalFolio <alerts@yourdomain.com>` (must be allowed by the provider) |
 | `EMAIL_PREVIEW_CODES=0` | Disable preview mode (see below) |
 | `CODE_PEPPER` | Optional secret for hashing verification codes (otherwise generated and stored in the DB) |
@@ -31,7 +32,7 @@ With no `DATABASE_URL`, the server uses an embedded Postgres (PGlite) stored in 
 ## How it works
 
 - **Auth**: email + password, hashed with scrypt (random 16-byte salt per user). Sessions are random 256-bit tokens in an `HttpOnly`, `SameSite=Lax` (and `Secure` over HTTPS) cookie; only the token's SHA-256 is stored. Sign-in and sign-up are rate-limited per IP, and state-changing requests must be same-origin JSON.
-- **Email verification**: a new account must enter a 6-digit code sent to its address before anything else works. Codes are stored only as an HMAC, expire after 10 minutes, allow 5 attempts, and can be resent after 60 seconds (at most 5 per hour). Until `RESEND_API_KEY` or `SMTP_URL` is set, the server runs in a clearly labelled *preview mode* that shows the code on the verification page instead of emailing it, and alert checks report what *would* be sent.
+- **Email verification**: a new account must enter a 6-digit code sent to its address before anything else works. Codes are stored only as an HMAC, expire after 10 minutes, allow 5 attempts, and can be resent after 60 seconds (at most 5 per hour). Until `BREVO_API_KEY`, `RESEND_API_KEY` or `SMTP_URL` is set, the server runs in a clearly labelled *preview mode* that shows the code on the verification page instead of emailing it, and alert checks report what *would* be sent.
 - **Global data** (`lib/global.js`): quotes, currency, exchange, 52-week range and P/E from Yahoo Finance; annual fundamentals from SEC EDGAR XBRL (10-K / 20-F / 40-F, us-gaap or ifrs-full) when the symbol is an SEC filer, otherwise Yahoo Finance fundamentals; FX to USD from ECB reference rates (Yahoo FX fallback). Each metric records its source and fiscal-year date; anything not computable is returned as unavailable with a reason. Everything is cached in `market_cache`, and stale cache is served (and labelled) when a source fails.
 - **Risk Radar / Opportunities** (`lib/global.js` `RULES`, `lib/screen.js`): fixed, published thresholds on margin trend, revenue growth, ROIC (ROE for banks), net debt / FCF, interest coverage, drawdown from the 52-week high and earnings multiple vs. the company's own history. Opportunities screens a fixed universe of large index constituents in the US, Mexico, EU, China, Brazil and other markets every 12 hours. Results are rule matches, not recommendations.
 - **Account**: Settings offers a JSON export of all stored data and permanent account deletion (password-confirmed). Terms, Privacy and a not-investment-advice Disclaimer are at `/terms`, `/privacy`, `/disclaimer`.
@@ -43,4 +44,4 @@ With no `DATABASE_URL`, the server uses an embedded Postgres (PGlite) stored in 
 
 ## Deploy
 
-`render.yaml` defines a free Render web service; use a free Neon Postgres for `DATABASE_URL` (Render's free Postgres expires after 30 days). Set `SMTP_URL` (Gmail app password) or `RESEND_API_KEY`, `MAIL_FROM` and `PUBLIC_URL`. Keep the free service awake and monitored with an UptimeRobot ping to `/healthz`, and trigger `/cron/alerts` and `/cron/screen` from cron-job.org. The full $0 step-by-step guide (hosting, database, email, cron, backups, monitoring, domain, data licensing) is kept with the project docs as `signalfolio-setup-guide.md`.
+`render.yaml` defines a free Render web service; use a free Neon Postgres for `DATABASE_URL` (Render's free Postgres expires after 30 days). Render free blocks outbound SMTP (ports 25/465/587), so set `BREVO_API_KEY` and `MAIL_FROM` (a Brevo-verified sender) rather than `SMTP_URL`, plus `PUBLIC_URL`. Put the Render service in the same region as the Neon database. Keep the free service awake and monitored with an UptimeRobot ping to `/healthz`, and trigger `/cron/alerts` and `/cron/screen` from cron-job.org. The full $0 step-by-step guide (hosting, database, email, cron, backups, monitoring, domain, data licensing) is kept with the project docs as `signalfolio-setup-guide.md`.
