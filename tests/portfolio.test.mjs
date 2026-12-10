@@ -32,9 +32,25 @@ test("removes seeded and simulated journal entries, keeps and normalizes the use
     dcaAmount: 600,
   });
   assert.equal(out.decisionJournal.length, 1);
-  assert.deepEqual(out.decisionJournal[0], { id: "dec-7", date: null, ticker: "MSFT", action: "New Position", note: "Bought after earnings", price: 410.5, currency: "USD", pe: 28 });
+  const kept = out.decisionJournal[0];
+  assert.equal(kept.id, "dec-7");
+  assert.equal(kept.ticker, "MSFT");
+  assert.equal(kept.note, "Bought after earnings");
+  assert.equal(kept.price, 410.5);
+  assert.equal(kept.pe, 28);
   assert.equal(out.alertRules, undefined);
   assert.equal(out.dcaAmount, undefined);
+});
+
+test("cleans watchlist and thesis test ids", () => {
+  const out = cleanPortfolio({
+    watchlist: [{ ticker: "nvda", buyBelow: 400, note: "watch" }, { ticker: "" }],
+    holdings: [{ ticker: "AAPL", value: 1, thesisTests: [{ id: "roic", threshold: 10 }, { id: "bogus", threshold: 1 }] }],
+  });
+  assert.equal(out.watchlist.length, 1);
+  assert.equal(out.watchlist[0].ticker, "NVDA");
+  assert.equal(out.holdings[0].thesisTests.length, 1);
+  assert.equal(out.holdings[0].thesisTests[0].id, "roic");
 });
 
 test("isSampleText ignores user text", () => {

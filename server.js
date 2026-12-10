@@ -21,13 +21,17 @@ import { THEMES, THEME_COOKIE, THEME_HEAD, TAILWIND_HEAD, pickTheme } from "./li
 import { cleanPortfolio, targetsValid } from "./lib/portfolio.js";
 import { getPerformance, RANGES } from "./lib/performance.js";
 import { getNews, getCalendar } from "./lib/feeds.js";
+import { runFilings, queueStats } from "./lib/filings.js";
+import { signalsForPortfolio } from "./lib/signals.js";
+import { evaluateTests, narrativeFlags, defaultTests } from "./lib/thesis.js";
+import { aiStatus, providerChain } from "./lib/ai.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const MIME = { ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
 
-const PORTFOLIO_KEYS = ["holdings", "decisionJournal", "netInvestedCapital", "contribution"];
-const DASHBOARD_STRINGS = ["alertsTitle", "alertsDesc", "alertEmail", "alertsEnabled", "dropPct", "windowDays", "minRoic", "maxDebt", "maxMarginDecline", "sendTest", "runCheck",
+const PORTFOLIO_KEYS = ["holdings", "decisionJournal", "netInvestedCapital", "contribution", "watchlist", "cashValue"];
+const DASHBOARD_STRINGS = ["alertsTitle", "alertsDesc", "alertEmail", "alertsEnabled", "digestEnabled", "urgentEnabled", "dropPct", "windowDays", "minRoic", "maxDebt", "maxMarginDecline", "sendTest", "runCheck",
   "recentAlerts", "noAlerts", "sending", "testSent", "checkDone", "statusSent", "statusFailed", "statusTest", "save", "saved", "errGeneric", "emailNotConfigured",
   "mailServerConfigured", "mailServerMissing", "wouldAlert", "searchNoMatches", "searchSearching", "searchHint"];
 const MONEY_RE = /(?:US)?\$\s?\d[\d,.]*(?:\s?(?:[kKmMbBtT]\b|bn\b|billion\b|million\b|trillion\b))?\+?/g;
@@ -721,19 +725,29 @@ async function handle(req, res) {
 
   if (method !== "GET" && method !== "HEAD" && !sameOrigin(req)) return json(res, 403, { error: "bad_origin" });
 
-  if (method === "GET" && path === "/healthz") return json(res, 200, { ok: true, commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? null });
+  if (method === "GET" && path === "/healthz") {
+    return json(res, 200, {
+      ok: true,
+      commit: process.env.RENDER_GIT_COMMIT?.slice(0, 7) ?? null,
+      aiProviders: providerChain().length,
+    });
+  }
   if (method === "GET" && (path === "/favicon.svg" || path === "/favicon.ico")) {
     return serveFile(res, join(ROOT, "public", "favicon.svg"), "image/svg+xml", "public, max-age=86400");
   }
   if (method === "GET" && path === "/robots.txt") {
     return send(res, 200, "User-agent: *\nAllow: /signin\nAllow: /signup\nAllow: /terms\nAllow: /privacy\nAllow: /disclaimer\nDisallow: /api/\nDisallow: /app\n", { "content-type": "text/plain" });
   }
-  if (method === "POST" && (path === "/cron/alerts" || path === "/cron/screen")) {
+  if (method === "POST" && (path === "/cron/alerts" || path === "/cron/screen" || path === "/cron/filings")) {
     const secret = process.env.CRON_SECRET || "";
     const given = String(req.headers.authorization ?? "").replace(/^Bearer\s+/i, "");
     const ok = secret.length >= 16 && given.length === secret.length && timingSafeEqual(Buffer.from(given), Buffer.from(secret));
     if (!ok) return json(res, 401, { error: "unauthorized" });
     if (path === "/cron/alerts") return json(res, 200, { evaluatedUsers: await runAllAlerts() });
+    if (path === "/cron/filings") {
+      const result = await runFilings({ budgetMs: Number(process.env.FILINGS_BUDGET_MS) || 240000 }).catch((err) => ({ error: err.message }));
+      return json(res, 200, result);
+    }
     runScreen().catch((err) => console.error("screen failed:", err.message));
     return json(res, 202, { started: true });
   }
@@ -875,6 +889,14 @@ async function handle(req, res) {
   }
   if (method === "GET" && path === "/api/portfolio") {
     return json(res, 200, await loadPortfolio(user.id));
+  }
+  if (method === "GET" && path === "/api/signals") {
+    if (rateLimited(`signals:${user.id}`, 30, 60_000)) return json(res, 429, { error: "rate" });
+    const portfolio = await loadPortfolio(user.id);
+    return json(res, 200, await signalsForPortfolio(portfolio, { lang: user.language }));
+  }
+  if (method === "GET" && path === "/api/signals/status") {
+    return json(res, 200, { ai: aiStatus(), filings: await queueStats(), aiProviders: providerChain().length });
   }
   if (method === "PUT" && path === "/api/portfolio") {
     const body = await readJson(req);
@@ -1031,7 +1053,8 @@ async function handle(req, res) {
   if (method === "GET" && path === "/api/alerts/settings") {
     const s = await getAlertSettings(user.id);
     return json(res, 200, {
-      email: s.email ?? user.email, enabled: s.enabled, drop_pct: Number(s.drop_pct), window_days: Number(s.window_days), min_roic: Number(s.min_roic),
+      email: s.email ?? user.email, enabled: s.enabled, digest_enabled: s.digest_enabled !== false, urgent_enabled: s.urgent_enabled !== false,
+      drop_pct: Number(s.drop_pct), window_days: Number(s.window_days), min_roic: Number(s.min_roic),
       max_net_debt_to_fcf: Number(s.max_net_debt_to_fcf), max_margin_decline_bps: Number(s.max_margin_decline_bps), mailConfigured: Boolean(mailProvider()),
     });
   }
@@ -1042,10 +1065,11 @@ async function handle(req, res) {
     const clamp = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
     await getAlertSettings(user.id);
     await sql(
-      `update alert_settings set email = $2, enabled = $3, drop_pct = $4, window_days = $5, min_roic = $6,
-         max_net_debt_to_fcf = $7, max_margin_decline_bps = $8, updated_at = now()
+      `update alert_settings set email = $2, enabled = $3, digest_enabled = $4, urgent_enabled = $5, drop_pct = $6, window_days = $7, min_roic = $8,
+         max_net_debt_to_fcf = $9, max_margin_decline_bps = $10, updated_at = now()
        where user_id = $1`,
-      [user.id, email, Boolean(b.enabled), clamp(b.drop_pct, 0.5, 90, 7), Math.round(clamp(b.window_days, 1, 60, 5)), clamp(b.min_roic, 0, 100, 12),
+      [user.id, email, Boolean(b.enabled), b.digest_enabled !== false, b.urgent_enabled !== false,
+        clamp(b.drop_pct, 0.5, 90, 7), Math.round(clamp(b.window_days, 1, 60, 5)), clamp(b.min_roic, 0, 100, 12),
         clamp(b.max_net_debt_to_fcf, 0, 50, 3), clamp(b.max_margin_decline_bps, 0, 2000, 200)],
     );
     return json(res, 200, { ok: true });

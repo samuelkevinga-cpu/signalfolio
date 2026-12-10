@@ -221,7 +221,8 @@
 
   const state = {
     mode: 'usd', email: '', activeTab: 'overview',
-    holdings: [], decisionJournal: [], netInvestedCapital: null, contribution: null,
+    holdings: [], watchlist: [], decisionJournal: [], netInvestedCapital: null, contribution: null,
+    signals: null, signalsLoading: false,
     quotes: null, quotesError: false, dailyChangePct: null,
     perf: {}, perfRange: 'YTD', perfLoading: false, showSpy: true, showQqq: true,
     news: null, newsError: false, newsFilter: 'All',
@@ -295,7 +296,8 @@
   let lastSaved = '';
   let saveTimer = null;
   const serialize = () => JSON.stringify({
-    holdings: state.holdings.map(({ ticker, name, value, targetPct, shares, whyIOwn, exitTrigger, exitBreached }) => ({ ticker, name, value, targetPct, shares, whyIOwn, exitTrigger, exitBreached })),
+    holdings: state.holdings.map(({ ticker, name, value, targetPct, shares, whyIOwn, exitTrigger, exitBreached, thesisTests, thesisReason }) => ({ ticker, name, value, targetPct, shares, whyIOwn, exitTrigger, exitBreached, thesisTests, thesisReason })),
+    watchlist: (state.watchlist || []).map(({ ticker, name, buyBelow, note }) => ({ ticker, name, buyBelow, note })),
     decisionJournal: state.decisionJournal,
     ...(isPct() ? {} : { netInvestedCapital: state.netInvestedCapital }),
     ...(state.contribution != null ? { contribution: state.contribution } : {}),
@@ -720,6 +722,16 @@
         <span class="relative inline-flex items-center"><input id="al-enabled" type="checkbox" role="switch" class="peer sr-only" ${a.enabled ? 'checked' : ''} />
           <span class="w-10 h-6 rounded-full bg-zinc-300 peer-checked:bg-emerald-600 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500"></span>
           <span class="absolute left-1 top-1 w-4 h-4 rounded-full shadow transition-transform peer-checked:translate-x-4" style="background:#f4f4f6"></span></span></label>
+      <label class="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer max-w-xl">
+        <span class="text-sm font-semibold">${esc(S.digestEnabled)}</span>
+        <span class="relative inline-flex items-center"><input id="al-digest" type="checkbox" role="switch" class="peer sr-only" ${a.digest_enabled !== false ? 'checked' : ''} />
+          <span class="w-10 h-6 rounded-full bg-zinc-300 peer-checked:bg-emerald-600 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500"></span>
+          <span class="absolute left-1 top-1 w-4 h-4 rounded-full shadow transition-transform peer-checked:translate-x-4" style="background:#f4f4f6"></span></span></label>
+      <label class="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer max-w-xl">
+        <span class="text-sm font-semibold">${esc(S.urgentEnabled)}</span>
+        <span class="relative inline-flex items-center"><input id="al-urgent" type="checkbox" role="switch" class="peer sr-only" ${a.urgent_enabled !== false ? 'checked' : ''} />
+          <span class="w-10 h-6 rounded-full bg-zinc-300 peer-checked:bg-emerald-600 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500"></span>
+          <span class="absolute left-1 top-1 w-4 h-4 rounded-full shadow transition-transform peer-checked:translate-x-4" style="background:#f4f4f6"></span></span></label>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
         <div class="sm:col-span-2 lg:col-span-3 max-w-xl"><label for="al-email" class="block text-xs font-medium text-zinc-700 mb-1">${esc(S.alertEmail)}</label>
           <input id="al-email" type="email" required value="${esc(a.email)}" class="w-full px-3 py-2 rounded-lg border border-zinc-200 bg-white text-sm" /></div>
@@ -755,6 +767,8 @@
     min_roic: Number(document.getElementById('al-roic').value),
     max_net_debt_to_fcf: Number(document.getElementById('al-debt').value),
     max_margin_decline_bps: Number(document.getElementById('al-margin').value),
+    digest_enabled: document.getElementById('al-digest').checked,
+    urgent_enabled: document.getElementById('al-urgent').checked,
   });
   async function saveAlerts() {
     const body = alertBody();
@@ -1066,11 +1080,18 @@
     const [me, saved] = await Promise.all([api('/api/me'), api('/api/portfolio')]);
     state.mode = me.mode;
     state.email = me.email;
+    window.SFFeatures?.mergeLang?.(D);
     lang = ['en', 'es', 'pt'].includes(me.language) ? me.language : 'en';
     L = D[lang];
     locale = LOCALES[lang];
     document.documentElement.lang = lang;
+    window.SFFeatures?.install?.({
+      TABS, state, api, esc, card, cardHead, errorBox, btn, fmtDate, pct, money,
+      get L() { return L; },
+      toast, changed, renderAll, refreshData, renderOverview, renderTab,
+    });
     state.holdings = Array.isArray(saved.holdings) ? saved.holdings : [];
+    state.watchlist = Array.isArray(saved.watchlist) ? saved.watchlist : [];
     state.decisionJournal = Array.isArray(saved.decisionJournal) ? saved.decisionJournal : [];
     state.netInvestedCapital = Number(saved.netInvestedCapital) > 0 ? Number(saved.netInvestedCapital) : null;
     state.contribution = Number(saved.contribution) > 0 ? Number(saved.contribution) : null;
