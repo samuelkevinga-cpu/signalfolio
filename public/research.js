@@ -19,12 +19,13 @@ window.SFResearch = (() => {
         operatingMargin: 'Operating margin', grossMargin: 'Gross margin', revenueGrowth: 'Revenue growth (YoY)',
         revenueCagr3y: 'Revenue growth (3-yr CAGR)', roic: 'ROIC', roe: 'ROE', netDebtToFcf: 'Net debt / FCF',
         interestCoverage: 'Interest coverage', fcfMargin: 'FCF margin', valuationVsHistory: 'Earnings multiple vs own history',
-        drawdown52w: 'From 52-week high', peTtm: 'P/E (TTM)',
+        drawdown52w: 'From 52-week high', peTtm: 'P/E (TTM)', pe: 'P/E', fcfYield: 'FCF yield', evToFcf: 'EV / FCF',
       },
       reasons: {
         not_meaningful_financial: 'Not meaningful for banks and lenders', not_reported: 'Not reported by available sources',
         needs_two_years: 'Needs two fiscal years', needs_four_years: 'Needs four fiscal years', needs_three_years: 'Needs three years of earnings and prices',
         negative_earnings: 'Earnings negative; multiple not meaningful', negative_capital: 'Invested capital not positive', no_price: 'No price data',
+        currency_mismatch: 'Listing and report currencies differ; market value not available', negative_fcf: 'Free cash flow negative; multiple not meaningful',
       },
       netCash: 'Net cash', noDebtCost: 'No material interest expense', negativeFcf: 'Negative free cash flow',
       vsPrior: 'vs {v} prior year', bps: 'bps', yrs: '{n} yrs',
@@ -56,6 +57,7 @@ window.SFResearch = (() => {
       universeBy: 'Universe', failed: '{n} symbols could not be refreshed and use cached data.',
       footer: 'Information only — not investment advice.', terms: 'Terms', privacy: 'Privacy', disclaimer: 'Disclaimer',
       local: 'local', financial: 'Bank / lender: ROE replaces ROIC; debt ratios not applied',
+      lastFy: 'last fiscal year earnings', noHoldings: 'Add holdings to run the Risk Radar on them.', rule2: 'Rule',
     },
     es: {
       rrBadge: 'Alerta temprana basada en reglas para tus posiciones',
@@ -73,12 +75,13 @@ window.SFResearch = (() => {
         operatingMargin: 'Margen operativo', grossMargin: 'Margen bruto', revenueGrowth: 'Crecimiento de ingresos (anual)',
         revenueCagr3y: 'Crecimiento de ingresos (TCAC 3 años)', roic: 'ROIC', roe: 'ROE', netDebtToFcf: 'Deuda neta / FCL',
         interestCoverage: 'Cobertura de intereses', fcfMargin: 'Margen de FCL', valuationVsHistory: 'Múltiplo de beneficios vs su historia',
-        drawdown52w: 'Desde máximo de 52 semanas', peTtm: 'PER (últimos 12 meses)',
+        drawdown52w: 'Desde máximo de 52 semanas', peTtm: 'PER (últimos 12 meses)', pe: 'PER', fcfYield: 'Rentabilidad por FCL', evToFcf: 'VE / FCL',
       },
       reasons: {
         not_meaningful_financial: 'No aplica a bancos y entidades de crédito', not_reported: 'No reportado por las fuentes disponibles',
         needs_two_years: 'Requiere dos ejercicios', needs_four_years: 'Requiere cuatro ejercicios', needs_three_years: 'Requiere tres años de beneficios y precios',
         negative_earnings: 'Beneficios negativos; múltiplo no significativo', negative_capital: 'Capital invertido no positivo', no_price: 'Sin datos de precio',
+        currency_mismatch: 'La divisa de cotización y la de los informes difieren; valor de mercado no disponible', negative_fcf: 'Flujo de caja libre negativo; múltiplo no significativo',
       },
       netCash: 'Caja neta', noDebtCost: 'Sin gasto financiero relevante', negativeFcf: 'Flujo de caja libre negativo',
       vsPrior: 'vs {v} el año anterior', bps: 'pb', yrs: '{n} años',
@@ -110,6 +113,7 @@ window.SFResearch = (() => {
       universeBy: 'Universo', failed: '{n} símbolos no se pudieron actualizar y usan datos en caché.',
       footer: 'Solo información — no es asesoramiento de inversión.', terms: 'Términos', privacy: 'Privacidad', disclaimer: 'Aviso legal',
       local: 'local', financial: 'Banco / entidad de crédito: ROE sustituye a ROIC; no se aplican ratios de deuda',
+      lastFy: 'beneficio del último ejercicio', noHoldings: 'Añade posiciones para analizarlas con el Radar de riesgos.', rule2: 'Regla',
     },
     pt: {
       rrBadge: 'Alerta antecipado baseado em regras para suas posições',
@@ -127,12 +131,13 @@ window.SFResearch = (() => {
         operatingMargin: 'Margem operacional', grossMargin: 'Margem bruta', revenueGrowth: 'Crescimento da receita (anual)',
         revenueCagr3y: 'Crescimento da receita (CAGR 3 anos)', roic: 'ROIC', roe: 'ROE', netDebtToFcf: 'Dívida líquida / FCL',
         interestCoverage: 'Cobertura de juros', fcfMargin: 'Margem de FCL', valuationVsHistory: 'Múltiplo de lucro vs histórico próprio',
-        drawdown52w: 'Desde a máxima de 52 semanas', peTtm: 'P/L (12 meses)',
+        drawdown52w: 'Desde a máxima de 52 semanas', peTtm: 'P/L (12 meses)', pe: 'P/L', fcfYield: 'Rendimento do FCL', evToFcf: 'VE / FCL',
       },
       reasons: {
         not_meaningful_financial: 'Não se aplica a bancos e credores', not_reported: 'Não informado pelas fontes disponíveis',
         needs_two_years: 'Requer dois exercícios', needs_four_years: 'Requer quatro exercícios', needs_three_years: 'Requer três anos de lucros e preços',
         negative_earnings: 'Lucro negativo; múltiplo não significativo', negative_capital: 'Capital investido não positivo', no_price: 'Sem dados de preço',
+        currency_mismatch: 'Moedas de cotação e dos relatórios diferem; valor de mercado indisponível', negative_fcf: 'Fluxo de caixa livre negativo; múltiplo não significativo',
       },
       netCash: 'Caixa líquido', noDebtCost: 'Sem despesa de juros relevante', negativeFcf: 'Fluxo de caixa livre negativo',
       vsPrior: 'vs {v} no ano anterior', bps: 'pb', yrs: '{n} anos',
@@ -164,6 +169,7 @@ window.SFResearch = (() => {
       universeBy: 'Universo', failed: '{n} tickers não puderam ser atualizados e usam dados em cache.',
       footer: 'Apenas informação — não é recomendação de investimento.', terms: 'Termos', privacy: 'Privacidade', disclaimer: 'Aviso legal',
       local: 'local', financial: 'Banco / credor: ROE substitui o ROIC; índices de dívida não aplicados',
+      lastFy: 'lucro do último exercício', noHoldings: 'Adicione posições para analisá-las no Radar de risco.', rule2: 'Regra',
     },
   };
 
@@ -176,6 +182,8 @@ window.SFResearch = (() => {
   let screenStatus = 'loading';
   let oppRegion = 'ALL';
   let oppView = 'matches';
+  let TH = { why: 'Why I own it', exit: 'Exit rule', breached: 'My exit rule has been breached', save: 'Save thesis', edit: 'Edit thesis', empty: 'Not written yet', cancel: 'Cancel' };
+  let onUpdate = null;
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const fill = (s, v) => String(s).replace(/\{(\w+)\}/g, (_, k) => (v[k] ?? ''));
@@ -205,9 +213,14 @@ window.SFResearch = (() => {
       }
       case 'netDebtToFcf':
       case 'interestCoverage':
+      case 'evToFcf':
         return { text: mult(m.value), note: '' };
+      case 'pe':
+        return { text: mult(m.value), note: m.basis === 'lastFy' ? L.lastFy : '' };
+      case 'fcfYield':
+        return { text: pct(m.value, 1), note: '' };
       case 'valuationVsHistory':
-        return { text: pct(m.value, 0, true), note: fill(L.yrs, { n: m.years }) + (m.peTtm ? ` · ${L.metrics.peTtm} ${num(m.peTtm, 1)}` : '') };
+        return { text: pct(m.value, 0, true), note: fill(L.yrs, { n: m.years }) };
       case 'drawdown52w':
         return { text: pct(m.value, 1, true), note: '' };
       case 'revenueGrowth':
@@ -284,7 +297,7 @@ window.SFResearch = (() => {
   function pillarHtml(row, pillar) {
     const keys = PILLAR_KEYS(row)[pillar];
     const st = row.pillarStatus?.[pillar] || 'na';
-    const box = st === 'flag' ? 'bg-rose-50/40 border-rose-200' : st === 'monitor' ? 'bg-amber-50/40 border-amber-200' : 'bg-[#FAFAFA] border-zinc-200/80';
+    const box = st === 'flag' ? 'bg-rose-50/40 border-rose-200' : st === 'monitor' ? 'bg-amber-50/40 border-amber-200' : 'bg-zinc-50 border-zinc-200/80';
     const lines = keys.length
       ? keys.map((k) => {
         const s = row.ruleStatus?.[k] || 'na';
@@ -322,34 +335,36 @@ window.SFResearch = (() => {
   }
 
   function thesisHtml(h) {
+    const t = TH;
+    const id = esc(h.ticker);
     if (state.editingThesisTicker === h.ticker) {
       return `<div class="mt-4 p-4 rounded-xl bg-zinc-50 border border-zinc-300 space-y-3">
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div><label for="edit-why-${esc(h.ticker)}" class="block text-[11px] font-medium text-zinc-700 mb-1">Why I Own This</label>
-            <textarea id="edit-why-${esc(h.ticker)}" rows="2" class="w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs">${esc(h.whyIOwn)}</textarea></div>
-          <div><label for="edit-exit-${esc(h.ticker)}" class="block text-[11px] font-medium text-zinc-700 mb-1">Exit Trigger Rule</label>
-            <textarea id="edit-exit-${esc(h.ticker)}" rows="2" class="w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs">${esc(h.exitTrigger)}</textarea></div>
+          <div><label for="edit-why-${id}" class="block text-[11px] font-medium text-zinc-700 mb-1">${esc(t.why)}</label>
+            <textarea id="edit-why-${id}" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs">${esc(h.whyIOwn)}</textarea></div>
+          <div><label for="edit-exit-${id}" class="block text-[11px] font-medium text-zinc-700 mb-1">${esc(t.exit)}</label>
+            <textarea id="edit-exit-${id}" rows="3" maxlength="1000" class="w-full px-3 py-2 rounded-lg border border-zinc-300 bg-white text-xs">${esc(h.exitTrigger)}</textarea></div>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2">
           <label class="inline-flex items-center gap-2 text-xs text-zinc-700 cursor-pointer">
-            <input id="edit-breached-${esc(h.ticker)}" type="checkbox" ${h.exitBreached ? 'checked' : ''} class="rounded border-zinc-300" />
-            <span>Mark Exit Trigger Rule as breached</span>
+            <input id="edit-breached-${id}" type="checkbox" ${h.exitBreached ? 'checked' : ''} class="w-4 h-4 accent-zinc-900" />
+            <span>${esc(t.breached)}</span>
           </label>
           <div class="flex items-center gap-2">
-            <button type="button" onclick="cancelEditThesis()" class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-600">Cancel</button>
-            <button type="button" onclick="saveEditedThesis('${esc(h.ticker)}')" class="px-3.5 py-1.5 rounded-lg bg-zinc-900 text-white text-xs font-semibold">Save Thesis</button>
+            <button type="button" onclick="cancelEditThesis()" class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-50 text-xs font-semibold text-zinc-700">${esc(t.cancel)}</button>
+            <button type="button" onclick="saveEditedThesis('${id}')" class="px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-semibold">${esc(t.save)}</button>
           </div>
         </div>
       </div>`;
     }
-    return `<div class="mt-4 p-3.5 rounded-xl bg-[#FAFAFA] border border-zinc-200/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+    return `<div class="mt-4 p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3 flex-1 text-xs">
-        <div><span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block mb-0.5">My Thesis · Why I Own This</span>
-          <p class="text-zinc-700 leading-relaxed">${esc(h.whyIOwn || '—')}</p></div>
-        <div><span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 block mb-0.5">Exit Trigger Rule</span>
-          <p class="${h.exitBreached ? 'text-rose-900 font-medium' : 'text-zinc-700'} leading-relaxed">${esc(h.exitTrigger || '—')}</p></div>
+        <div><span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block mb-0.5">${esc(t.why)}</span>
+          <p class="${h.whyIOwn ? 'text-zinc-700' : 'text-zinc-500 italic'} leading-relaxed">${esc(h.whyIOwn || t.empty)}</p></div>
+        <div><span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 block mb-0.5">${esc(t.exit)}</span>
+          <p class="${h.exitBreached ? 'text-rose-700 font-medium' : h.exitTrigger ? 'text-zinc-700' : 'text-zinc-500 italic'} leading-relaxed">${esc(h.exitTrigger || t.empty)}</p></div>
       </div>
-      <button onclick="startEditThesis('${esc(h.ticker)}')" class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-medium text-zinc-800 shrink-0 self-start lg:self-center">Edit Thesis</button>
+      <button type="button" onclick="startEditThesis('${id}')" class="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 text-xs font-semibold text-zinc-800 shrink-0 self-start lg:self-center">${esc(t.edit)}</button>
     </div>`;
   }
 
@@ -389,6 +404,10 @@ window.SFResearch = (() => {
     if (state.selectedRiskFilter === 'ActionRequired') visible = visible.filter((h) => h.exitBreached || ['at-risk', 'monitor'].includes(statusOf(h)));
     else if (state.selectedRiskFilter === 'Intact') visible = visible.filter((h) => !h.exitBreached && statusOf(h) === 'intact');
 
+    if (!state.holdings.length) {
+      document.getElementById('risk-radar-cards-list').innerHTML = `<p class="bg-white rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500">${esc(L.noHoldings)}</p>`;
+      return;
+    }
     document.getElementById('risk-radar-cards-list').innerHTML = visible.map((h) => {
       const r = rowFor(h.ticker);
       const s = statusOf(h);
@@ -439,7 +458,6 @@ window.SFResearch = (() => {
   function oppCard(o, rules) {
     const inPort = state.holdings.some((h) => h.ticker.toUpperCase() === o.symbol.toUpperCase());
     const verdict = o.screen.match ? ['bg-emerald-50 text-emerald-700 border-emerald-200', L.match] : o.screen.unknown.length ? ['bg-zinc-50 text-zinc-600 border-zinc-200', L.insufficient] : ['bg-zinc-50 text-zinc-500 border-zinc-200', L.noMatch];
-    const qualityIds = o.screen.quality.map((x) => x.id);
     const metricKeys = [o.isFinancial ? 'roe' : 'roic', 'operatingMargin', o.isFinancial ? 'fcfMargin' : 'netDebtToFcf', 'revenueCagr3y', 'drawdown52w', 'valuationVsHistory'];
     return `<article class="bg-white rounded-xl border ${o.screen.match ? 'border-emerald-200' : 'border-zinc-200'} p-5 flex flex-col justify-between shadow-2xs">
       <div>
@@ -454,7 +472,7 @@ window.SFResearch = (() => {
           </div>
           <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold border shrink-0 ${verdict[0]}">${esc(verdict[1])}</span>
         </div>
-        <div class="grid grid-cols-3 gap-2.5 p-3 rounded-xl bg-[#FAFAFA] border border-zinc-200/80 my-3 tabular-nums">
+        <div class="grid grid-cols-3 gap-2.5 p-3 rounded-xl bg-zinc-50 border border-zinc-200/80 my-3 tabular-nums">
           ${metricKeys.map((k) => { const { text } = metricText(k, o.metrics[k]); return `<div><span class="text-[10px] uppercase tracking-wider text-zinc-400 font-medium block leading-tight">${esc(L.metrics[k])}</span><span class="text-[13px] font-bold font-mono text-zinc-900 mt-0.5 block">${esc(text)}</span></div>`; }).join('')}
         </div>
         <div class="grid sm:grid-cols-2 gap-3 text-[11px] text-zinc-700">
@@ -467,7 +485,6 @@ window.SFResearch = (() => {
         <button onclick="openOpportunityDrawer('${esc(o.symbol)}')" class="inline-flex items-center px-3.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-xs font-medium shrink-0">${esc(L.details)} →</button>
       </div>
     </article>`;
-    void qualityIds;
   }
 
   function renderOpportunitiesPage() {
@@ -567,7 +584,7 @@ window.SFResearch = (() => {
     if (!el || !screen) return;
     const matches = screen.rows.filter((r) => r.screen.match).sort((a, b) => (a.metrics.drawdown52w?.value ?? 0) - (b.metrics.drawdown52w?.value ?? 0));
     const top = matches.slice(0, 3);
-    el.innerHTML = `<div translate="no" class="p-3 rounded-xl bg-[#FAFAFA] border border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    el.innerHTML = `<div translate="no" class="p-3 rounded-xl bg-zinc-50 border border-zinc-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <div class="min-w-0">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="px-1.5 rounded text-[10px] font-semibold uppercase bg-emerald-50 text-emerald-700 border border-emerald-200/80">${esc(L.spotlightTag)}</span>
@@ -579,29 +596,20 @@ window.SFResearch = (() => {
     </div>`;
   }
 
-  // Holdings get their status and pillar summaries from data so every widget agrees.
-  function applyToHoldings() {
-    if (!research) return;
-    const tagFor = { flag: 'at-risk', monitor: 'monitor', pass: 'healthy', na: 'monitor' };
-    for (const h of state.holdings) {
-      const r = rowFor(h.ticker);
-      if (!r || r.error || !r.metrics) continue;
-      h.riskStatus = h.exitBreached ? 'at-risk' : r.overall === 'no-data' ? 'monitor' : r.overall;
-      h.riskPillLabel = L.status[r.overall];
-      const summary = (p) => PILLAR_KEYS(r)[p].map((k) => `${L.metrics[k]}: ${metricText(k, r.metrics[k]).text}`).join(' · ') || L.financial;
-      h.riskPillars = {
-        moat: { status: tagFor[r.pillarStatus.moat], metric: L.pillarTag[r.pillarStatus.moat], summary: summary('moat') },
-        debt: { status: tagFor[r.pillarStatus.debt], metric: L.pillarTag[r.pillarStatus.debt], summary: summary('debt') },
-        stagnation: { status: tagFor[r.pillarStatus.stagnation], metric: L.pillarTag[r.pillarStatus.stagnation], summary: summary('stagnation') },
-      };
-      if (r.metrics.roic?.value != null) h.roic = pct(r.metrics.roic.value);
-      if (r.metrics.valuationVsHistory?.peTtm) h.fwdPe = Math.round(r.metrics.valuationVsHistory.peTtm * 10) / 10;
-    }
+  function rerender() {
+    try { onUpdate?.(); } catch (e) { console.error(e); }
   }
 
-  function rerender() {
-    applyToHoldings();
-    try { window.SFResearch.originalRenderAll?.(); } catch (e) { console.error(e); }
+  function metricTable(row, keys) {
+    return `<table class="w-full text-xs"><caption class="sr-only">${esc(row.name)}</caption><tbody>${keys.map((k) => {
+      const m = row.metrics?.[k];
+      const { text, note } = metricText(k, m);
+      const s = row.ruleStatus?.[k];
+      return `<tr class="border-b border-zinc-100 last:border-0 align-top">
+        <th scope="row" class="py-2 pr-2 text-left font-medium text-zinc-700">${s ? `<span class="inline-block w-1.5 h-1.5 rounded-full mr-1.5 ${dot[s]}" aria-hidden="true"></span>` : ''}${esc(L.metrics[k])}</th>
+        <td class="py-2 text-right"><span class="font-mono font-semibold text-zinc-900">${esc(text)}</span>${note ? `<span class="block text-[10.5px] text-zinc-500">${esc(note)}</span>` : ''}
+          ${m?.source ? `<span class="block text-[10px] text-zinc-500">${esc(m.source)}${m.asOf ? ' · ' + esc(fmtDate(m.asOf)) : ''}</span>` : ''}</td></tr>`;
+    }).join('')}</tbody></table>`;
   }
 
   async function load() {
@@ -619,7 +627,9 @@ window.SFResearch = (() => {
     loadScreen();
   }
 
-  function install(language) {
+  function install(language, opts = {}) {
+    onUpdate = opts.onUpdate ?? null;
+    if (opts.thesis) TH = { ...TH, ...opts.thesis, cancel: opts.cancel ?? TH.cancel };
     lang = ['en', 'es', 'pt'].includes(language) ? language : 'en';
     L = T[lang];
     locale = LOCALES[lang];
@@ -641,6 +651,11 @@ window.SFResearch = (() => {
     setView(v) { oppView = v; renderOpportunitiesPage(); },
     addToPortfolio,
     get research() { return research; },
+    metricTable,
+    statusPill,
+    listingLine,
+    reasonText: (r) => (r ? L.reasons[r] ?? '' : ''),
+    unavailableText: () => L.unavailable,
     get screen() { return screen; },
   };
 })();

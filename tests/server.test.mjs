@@ -1,0 +1,103 @@
+// End-to-end through the real HTTP server (embedded Postgres, no network): sign-up terms,
+// theme persistence, empty onboarding, target validation and the dashboard shell.
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const PORT = 3900 + Math.floor(Math.random() * 500);
+const BASE = `http://127.0.0.1:${PORT}`;
+let server;
+let cookie = "";
+
+before(async () => {
+  server = spawn(process.execPath, ["server.js"], {
+    cwd: new URL("..", import.meta.url).pathname,
+    env: { ...process.env, PORT: String(PORT), PGLITE_DIR: mkdtempSync(join(tmpdir(), "sf-srv-")), DATABASE_URL: "", DISABLE_ALERT_SCHEDULER: "1", DISABLE_SCREEN_SCHEDULER: "1", BREVO_API_KEY: "", RESEND_API_KEY: "", SMTP_URL: "", EMAIL_PREVIEW_CODES: "" },
+    stdio: "pipe",
+  });
+  for (let i = 0; i < 100; i++) {
+    try { if ((await fetch(`${BASE}/healthz`)).ok) return; } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("server did not start");
+});
+after(() => server?.kill());
+
+async function call(path, body, method = body ? "POST" : "GET", extra = {}) {
+  const res = await fetch(BASE + path, { method, redirect: "manual", headers: { cookie, ...(body ? { "content-type": "application/json" } : {}), ...extra }, body: body ? JSON.stringify(body) : undefined });
+  const set = res.headers.getSetCookie?.() ?? [];
+  for (const c of set) {
+    const [kv] = c.split(";");
+    const [k] = kv.split("=");
+    cookie = [...cookie.split("; ").filter((x) => x && !x.startsWith(`${k}=`)), kv].join("; ");
+  }
+  const text = await res.text();
+  let data = text;
+  try { data = JSON.parse(text); } catch {}
+  return { status: res.status, data, text };
+}
+
+test("theme cookie is applied before sign-in", async () => {
+  const r = await call("/signin", null, "GET", { cookie: "sf_theme=dark" });
+  assert.match(r.text, /<html lang="en" data-theme-pref="dark">/);
+  assert.match(r.text, /prefers-color-scheme: dark/);
+  assert.match(r.text, /\/public\/theme\.css/);
+  const plain = await call("/signin", null, "GET", { cookie: "" });
+  assert.match(plain.text, /<html lang="en">/);
+});
+
+test("sign-up requires accepting the Terms and stores the chosen theme", async () => {
+  const email = `t${Date.now()}@example.com`;
+  const no = await call("/api/signup", { email, password: "longenough1", theme: "dark" });
+  assert.equal(no.status, 400);
+  assert.equal(no.data.error, "terms");
+  const ok = await call("/api/signup", { email, password: "longenough1", theme: "dark", acceptTerms: true });
+  assert.equal(ok.status, 200);
+  const v = await call("/api/verify", { code: ok.data.previewCode });
+  assert.equal(v.status, 200);
+  assert.equal(v.data.redirect, "/onboarding");
+  const me = await call("/api/me");
+  assert.equal(me.data.theme, "dark");
+});
+
+test("onboarding starts empty and can be skipped to an empty dashboard", async () => {
+  const page = await call("/onboarding");
+  assert.equal(page.status, 200);
+  assert.doesNotMatch(page.text, /Microsoft Corp\.|Berkshire Hathaway|Nike, Inc\./);
+  assert.match(page.text, /data-theme-pref="dark"/);
+  const skip = await call("/api/settings/portfolio", { mode: "usd", holdings: [], skip: true });
+  assert.equal(skip.status, 200);
+  const p = await call("/api/portfolio");
+  assert.deepEqual(p.data.holdings, []);
+  assert.equal(p.data.netInvestedCapital, undefined);
+  const alerts = await call("/api/alerts/settings");
+  assert.equal(alerts.data.enabled, false);
+});
+
+test("target weights must add up to 100%", async () => {
+  const bad = await call("/api/settings/portfolio", { mode: "usd", holdings: [{ ticker: "AAA", value: 10, targetPct: 60 }, { ticker: "BBB", value: 10, targetPct: 45 }] });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.data.error, "targets");
+  const good = await call("/api/settings/portfolio", { mode: "usd", holdings: [{ ticker: "AAA", value: 10, targetPct: 60 }, { ticker: "BBB", value: 10, targetPct: 40 }] });
+  assert.equal(good.status, 200);
+});
+
+test("theme changes are saved to the account", async () => {
+  const r = await call("/api/theme", { theme: "light" });
+  assert.equal(r.status, 200);
+  assert.equal((await call("/api/me")).data.theme, "light");
+  assert.equal((await call("/api/theme", { theme: "neon" })).status, 400);
+  const settings = await call("/settings");
+  assert.match(settings.text, /name="theme" value="light"[^>]*checked/);
+});
+
+test("dashboard shell has the theme, localized strings and no sample data", async () => {
+  const r = await call("/app");
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<html lang="en" data-theme-pref="light">/);
+  assert.match(r.text, /window\.SF_STRINGS = \{/);
+  for (const sample of ["20.5", "investor@signalfolio.app", "Timing Alpha", "Reverse DCF", "Thesis Intact", "Fwd P/E"]) assert.ok(!r.text.includes(sample), sample);
+});
