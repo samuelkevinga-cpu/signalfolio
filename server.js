@@ -25,13 +25,14 @@ import { runFilings, queueStats } from "./lib/filings.js";
 import { signalsForPortfolio } from "./lib/signals.js";
 import { evaluateTests, narrativeFlags, defaultTests } from "./lib/thesis.js";
 import { aiStatus, providerChain } from "./lib/ai.js";
+import { reviewsForJournal } from "./lib/journalreview.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
 const MIME = { ".js": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
 
 const PORTFOLIO_KEYS = ["holdings", "decisionJournal", "netInvestedCapital", "contribution", "watchlist", "cashValue"];
-const DASHBOARD_STRINGS = ["alertsTitle", "alertsDesc", "alertEmail", "alertsEnabled", "digestEnabled", "urgentEnabled", "dropPct", "windowDays", "minRoic", "maxDebt", "maxMarginDecline", "sendTest", "runCheck",
+const DASHBOARD_STRINGS = ["alertsTitle", "alertsDesc", "alertEmail", "alertsEnabled", "digestEnabled", "urgentEnabled", "journalReviews", "dropPct", "windowDays", "minRoic", "maxDebt", "maxMarginDecline", "sendTest", "runCheck",
   "recentAlerts", "noAlerts", "sending", "testSent", "checkDone", "statusSent", "statusFailed", "statusTest", "save", "saved", "errGeneric", "emailNotConfigured",
   "mailServerConfigured", "mailServerMissing", "wouldAlert", "searchNoMatches", "searchSearching", "searchHint"];
 const MONEY_RE = /(?:US)?\$\s?\d[\d,.]*(?:\s?(?:[kKmMbBtT]\b|bn\b|billion\b|million\b|trillion\b))?\+?/g;
@@ -890,6 +891,16 @@ async function handle(req, res) {
   if (method === "GET" && path === "/api/portfolio") {
     return json(res, 200, await loadPortfolio(user.id));
   }
+  if (method === "GET" && path === "/api/journal/reviews") {
+    if (rateLimited(`journal:${user.id}`, 20, 60_000)) return json(res, 429, { error: "rate" });
+    const portfolio = await loadPortfolio(user.id);
+    try {
+      return json(res, 200, await reviewsForJournal(portfolio.decisionJournal, { lang: user.language }));
+    } catch (error) {
+      console.error("journal reviews failed:", error.message);
+      return json(res, 200, { benchmark: "SPY", source: null, entries: [], error: "unavailable" });
+    }
+  }
   if (method === "GET" && path === "/api/signals") {
     if (rateLimited(`signals:${user.id}`, 30, 60_000)) return json(res, 429, { error: "rate" });
     const portfolio = await loadPortfolio(user.id);
@@ -1031,7 +1042,7 @@ async function handle(req, res) {
       exportedAt: new Date().toISOString(),
       account,
       portfolio: await loadPortfolio(user.id),
-      alertSettings: (await sql("select email, enabled, drop_pct, window_days, min_roic, max_net_debt_to_fcf, max_margin_decline_bps, updated_at from alert_settings where user_id = $1", [user.id]))[0] ?? null,
+      alertSettings: (await sql("select email, enabled, journal_reviews, drop_pct, window_days, min_roic, max_net_debt_to_fcf, max_margin_decline_bps, updated_at from alert_settings where user_id = $1", [user.id]))[0] ?? null,
       alertHistory: await sql("select ticker, status, error, created_at from alert_events where user_id = $1 order by created_at desc", [user.id]),
     };
     return send(res, 200, JSON.stringify(data, null, 2), {
@@ -1054,6 +1065,7 @@ async function handle(req, res) {
     const s = await getAlertSettings(user.id);
     return json(res, 200, {
       email: s.email ?? user.email, enabled: s.enabled, digest_enabled: s.digest_enabled !== false, urgent_enabled: s.urgent_enabled !== false,
+      journal_reviews: s.journal_reviews === true,
       drop_pct: Number(s.drop_pct), window_days: Number(s.window_days), min_roic: Number(s.min_roic),
       max_net_debt_to_fcf: Number(s.max_net_debt_to_fcf), max_margin_decline_bps: Number(s.max_margin_decline_bps), mailConfigured: Boolean(mailProvider()),
     });
@@ -1065,10 +1077,10 @@ async function handle(req, res) {
     const clamp = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.min(hi, Math.max(lo, Number(v))) : d);
     await getAlertSettings(user.id);
     await sql(
-      `update alert_settings set email = $2, enabled = $3, digest_enabled = $4, urgent_enabled = $5, drop_pct = $6, window_days = $7, min_roic = $8,
-         max_net_debt_to_fcf = $9, max_margin_decline_bps = $10, updated_at = now()
+      `update alert_settings set email = $2, enabled = $3, digest_enabled = $4, urgent_enabled = $5, journal_reviews = $6, drop_pct = $7, window_days = $8, min_roic = $9,
+         max_net_debt_to_fcf = $10, max_margin_decline_bps = $11, updated_at = now()
        where user_id = $1`,
-      [user.id, email, Boolean(b.enabled), b.digest_enabled !== false, b.urgent_enabled !== false,
+      [user.id, email, Boolean(b.enabled), b.digest_enabled !== false, b.urgent_enabled !== false, b.journal_reviews === true,
         clamp(b.drop_pct, 0.5, 90, 7), Math.round(clamp(b.window_days, 1, 60, 5)), clamp(b.min_roic, 0, 100, 12),
         clamp(b.max_net_debt_to_fcf, 0, 50, 3), clamp(b.max_margin_decline_bps, 0, 2000, 200)],
     );

@@ -75,6 +75,18 @@ test("onboarding starts empty and can be skipped to an empty dashboard", async (
   assert.equal(p.data.netInvestedCapital, undefined);
   const alerts = await call("/api/alerts/settings");
   assert.equal(alerts.data.enabled, false);
+  assert.equal(alerts.data.journal_reviews, false);
+  const ignored = await call("/api/alerts/settings", { email: alerts.data.email, enabled: false, journal_reviews: "yes" });
+  assert.equal(ignored.status, 200);
+  assert.equal((await call("/api/alerts/settings")).data.journal_reviews, false);
+  assert.equal((await call("/api/alerts/settings", { email: alerts.data.email, enabled: false, journal_reviews: true })).status, 200);
+  assert.equal((await call("/api/alerts/settings")).data.journal_reviews, true);
+  assert.equal((await call("/api/alerts/settings", { email: alerts.data.email, enabled: false, journal_reviews: false })).status, 200);
+  assert.equal((await call("/api/alerts/settings")).data.journal_reviews, false);
+  const reviews = await call("/api/journal/reviews");
+  assert.equal(reviews.status, 200);
+  assert.equal(reviews.data.benchmark, "SPY");
+  assert.deepEqual(reviews.data.entries, []);
 });
 
 test("target weights must add up to 100%", async () => {
@@ -99,5 +111,6 @@ test("dashboard shell has the theme, localized strings and no sample data", asyn
   assert.equal(r.status, 200);
   assert.match(r.text, /<html lang="en" data-theme-pref="light">/);
   assert.match(r.text, /window\.SF_STRINGS = \{/);
+  assert.match(r.text, /6- and 12-month journal review emails/);
   for (const sample of ["20.5", "investor@signalfolio.app", "Timing Alpha", "Reverse DCF", "Thesis Intact", "Fwd P/E"]) assert.ok(!r.text.includes(sample), sample);
 });

@@ -44,10 +44,12 @@
         unavailable: 'Price history is unavailable right now.', source: 'Source: {s}. Base date {d}.', empty: 'Add holdings to compare your portfolio with the market.',
       },
       journal: {
-        title: 'Decision journal', subtitle: 'Record why you buy, sell or hold. Price and P/E are filled in from live data when available.', add: 'Log a decision',
+        title: 'Decision journal', subtitle: 'Record why you buy, sell or hold. Price and P/E are filled in when available. At 6 and 12 months the note is compared with the shares and with SPY.', add: 'Log a decision',
         ticker: 'Ticker', action: 'Action', price: 'Price at entry', note: 'Reason', notePh: 'Why now? What would prove you wrong?', save: 'Save entry',
         actions: { Buy: 'Buy', Add: 'Add', Trim: 'Trim', Sell: 'Sell', Hold: 'Hold', Note: 'Note', Plan: 'Plan' },
         since: 'Since entry', peAt: 'P/E at entry', empty: 'No entries yet. Logging decisions makes it easier to review them honestly later.', del: 'Delete', confirmDel: 'Delete this entry?', saved: 'Entry saved.', required: 'Enter a ticker and a reason.',
+        reviewPending: '{m}-month check on {d}.', reviewMissing: '{m}-month comparison is unavailable because a past price is missing.',
+        reviewError: 'Past prices could not be loaded. No comparison is shown.', reviewLoading: 'Checking past prices…',
       },
       add: {
         title: 'Add a holding', subtitle: 'It appears in every view as soon as live data loads.', ticker: 'Ticker', target: 'Target (%) · optional', name: 'Company name',
@@ -112,10 +114,12 @@
         unavailable: 'El historial de precios no está disponible ahora.', source: 'Fuente: {s}. Fecha base {d}.', empty: 'Añade posiciones para comparar tu cartera con el mercado.',
       },
       journal: {
-        title: 'Diario de decisiones', subtitle: 'Anota por qué compras, vendes o mantienes. El precio y el PER se rellenan con datos en vivo cuando están disponibles.', add: 'Anotar una decisión',
+        title: 'Diario de decisiones', subtitle: 'Anota por qué compras, vendes o mantienes. El precio y el PER se rellenan cuando están disponibles. A los 6 y 12 meses la nota se compara con las acciones y con SPY.', add: 'Anotar una decisión',
         ticker: 'Símbolo', action: 'Acción', price: 'Precio de entrada', note: 'Motivo', notePh: '¿Por qué ahora? ¿Qué demostraría que te equivocas?', save: 'Guardar entrada',
         actions: { Buy: 'Compra', Add: 'Ampliar', Trim: 'Reducir', Sell: 'Venta', Hold: 'Mantener', Note: 'Nota', Plan: 'Plan' },
         since: 'Desde la entrada', peAt: 'PER al entrar', empty: 'Aún no hay entradas. Anotar tus decisiones facilita revisarlas con honestidad más adelante.', del: 'Eliminar', confirmDel: '¿Eliminar esta entrada?', saved: 'Entrada guardada.', required: 'Indica un símbolo y un motivo.',
+        reviewPending: 'Revisión a {m} meses el {d}.', reviewMissing: 'La comparación a {m} meses no está disponible porque falta un precio pasado.',
+        reviewError: 'No se pudieron cargar los precios pasados. No se muestra una comparación.', reviewLoading: 'Revisando precios pasados…',
       },
       add: {
         title: 'Añadir una posición', subtitle: 'Aparece en todas las vistas en cuanto cargan los datos en vivo.', ticker: 'Símbolo', target: 'Objetivo (%) · opcional', name: 'Nombre de la empresa',
@@ -180,10 +184,12 @@
         unavailable: 'O histórico de preços não está disponível agora.', source: 'Fonte: {s}. Data base {d}.', empty: 'Adicione posições para comparar sua carteira com o mercado.',
       },
       journal: {
-        title: 'Diário de decisões', subtitle: 'Registre por que você compra, vende ou mantém. Preço e P/L são preenchidos com dados ao vivo quando disponíveis.', add: 'Registrar decisão',
+        title: 'Diário de decisões', subtitle: 'Registre por que você compra, vende ou mantém. Preço e P/L são preenchidos quando disponíveis. Aos 6 e 12 meses a nota é comparada com as ações e com SPY.', add: 'Registrar decisão',
         ticker: 'Ticker', action: 'Ação', price: 'Preço de entrada', note: 'Motivo', notePh: 'Por que agora? O que provaria que você está errado?', save: 'Salvar registro',
         actions: { Buy: 'Compra', Add: 'Aumentar', Trim: 'Reduzir', Sell: 'Venda', Hold: 'Manter', Note: 'Nota', Plan: 'Plano' },
         since: 'Desde a entrada', peAt: 'P/L na entrada', empty: 'Nenhum registro ainda. Registrar decisões facilita revisá-las com honestidade depois.', del: 'Excluir', confirmDel: 'Excluir este registro?', saved: 'Registro salvo.', required: 'Informe um ticker e um motivo.',
+        reviewPending: 'Checagem de {m} meses em {d}.', reviewMissing: 'A comparação de {m} meses não está disponível porque falta um preço passado.',
+        reviewError: 'Não foi possível carregar os preços passados. Nenhuma comparação é mostrada.', reviewLoading: 'Verificando preços passados…',
       },
       add: {
         title: 'Adicionar uma posição', subtitle: 'Ela aparece em todas as telas assim que os dados ao vivo carregam.', ticker: 'Ticker', target: 'Meta (%) · opcional', name: 'Nome da empresa',
@@ -221,7 +227,7 @@
 
   const state = {
     mode: 'usd', email: '', activeTab: 'overview',
-    holdings: [], watchlist: [], decisionJournal: [], netInvestedCapital: null, contribution: null,
+    holdings: [], watchlist: [], decisionJournal: [], journalReviews: null, netInvestedCapital: null, contribution: null,
     signals: null, signalsLoading: false,
     quotes: null, quotesError: false, dailyChangePct: null,
     perf: {}, perfRange: 'YTD', perfLoading: false, showSpy: true, showQqq: true,
@@ -641,6 +647,19 @@
     return q?.localPrice != null ? { price: q.localPrice, currency: q.currency || 'USD' } : null;
   }
 
+  function reviewLines(entry) {
+    const pack = state.journalReviews?.entries?.find((row) => row.id === entry.id);
+    if (!pack?.reviews) return '';
+    const lines = pack.reviews.map((review) => {
+      if (review.ready && review.text) return `<p class="text-[12px] leading-relaxed text-zinc-700">${esc(review.text)}</p>`;
+      if (review.reason === 'not due') return `<p class="text-[11px] text-zinc-500">${esc(fill(L.journal.reviewPending, { m: review.months, d: fmtDate(review.to) }))}</p>`;
+      if (review.reason === 'price unavailable') return `<p class="text-[11px] text-zinc-500">${esc(fill(L.journal.reviewMissing, { m: review.months }))}</p>`;
+      return '';
+    }).join('');
+    if (!lines) return '';
+    return `<div class="space-y-1 border-t border-zinc-200 pt-2">${lines}</div>`;
+  }
+
   function renderJournal() {
     const el = document.getElementById('view-journal');
     const actions = Object.keys(L.journal.actions);
@@ -670,12 +689,18 @@
           ${e.pe ? `<span>${esc(L.journal.peAt)}: <strong class="text-zinc-800">${esc(nf(e.pe, 1))}x</strong></span>` : ''}
           ${since != null ? `<span>${esc(L.journal.since)}: <strong class="${toneCls(since)}">${esc(pct(since, 1, true))}</strong></span>` : ''}</div>` : ''}
         <p class="text-[13px] text-zinc-700 leading-relaxed whitespace-pre-line">${esc(e.note)}</p>
+        ${reviewLines(e)}
         <div class="text-right"><button type="button" onclick="deleteJournalEntry('${esc(e.id)}')" class="text-[11px] font-semibold text-zinc-500 hover:text-rose-700">${esc(L.journal.del)}</button></div></article>`;
     }).join('')}</div>` : `<p class="text-sm text-zinc-500 py-6 text-center">${esc(L.journal.empty)}</p>`;
+    const reviewStatus = state.journalReviewsError
+      ? `<p class="text-xs text-zinc-500">${esc(L.journal.reviewError)}</p>`
+      : (state.decisionJournal.length && !state.journalReviews ? `<p class="text-xs text-zinc-500">${esc(L.journal.reviewLoading)}</p>` : '');
+    const reviewSource = !state.journalReviewsError && state.journalReviews?.source
+      ? `<p class="text-[11px] leading-relaxed text-zinc-400">${esc(state.journalReviews.source)}</p>` : '';
     el.innerHTML = card(`<div class="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div class="max-w-2xl"><h1 class="text-lg sm:text-xl font-semibold tracking-tight">${esc(L.journal.title)}</h1><p class="text-xs sm:text-sm text-zinc-500 mt-1">${esc(L.journal.subtitle)}</p></div>
         ${state.journalOpen ? '' : btn('+ ' + esc(L.journal.add), 'toggleJournalForm()', 'primary')}</div>
-      <div class="space-y-4">${form}${entries}</div>`, 'sm:p-6');
+      <div class="space-y-4">${form}${reviewStatus}${reviewSource}${entries}</div>`, 'sm:p-6');
     if (state.journalOpen) {
       const tickerInput = document.getElementById('j-ticker');
       window.SFTicker?.attach(tickerInput, { strings: { noMatches: S.searchNoMatches, searching: S.searchSearching } });
@@ -700,6 +725,7 @@
     addJournal({ ticker, action: document.getElementById('j-action').value, note, price: !isPct() && priceVal > 0 ? priceVal : null, currency: live?.currency ?? 'USD' });
     state.journalOpen = false;
     toast(L.journal.saved);
+    loadJournalReviews();
   }
 
   function addJournal(entry) {
@@ -726,6 +752,11 @@
       <label class="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer max-w-xl">
         <span class="text-sm font-semibold">${esc(S.digestEnabled)}</span>
         <span class="relative inline-flex items-center"><input id="al-digest" type="checkbox" role="switch" class="peer sr-only" ${a.digest_enabled !== false ? 'checked' : ''} />
+          <span class="w-10 h-6 rounded-full bg-zinc-300 peer-checked:bg-emerald-600 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500"></span>
+          <span class="absolute left-1 top-1 w-4 h-4 rounded-full shadow transition-transform peer-checked:translate-x-4" style="background:#f4f4f6"></span></span></label>
+      <label class="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer max-w-xl">
+        <span class="text-sm font-semibold">${esc(S.journalReviews)}</span>
+        <span class="relative inline-flex items-center"><input id="al-journal" type="checkbox" role="switch" class="peer sr-only" ${a.journal_reviews === true ? 'checked' : ''} />
           <span class="w-10 h-6 rounded-full bg-zinc-300 peer-checked:bg-emerald-600 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500"></span>
           <span class="absolute left-1 top-1 w-4 h-4 rounded-full shadow transition-transform peer-checked:translate-x-4" style="background:#f4f4f6"></span></span></label>
       <label class="flex items-center justify-between gap-4 p-3.5 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer max-w-xl">
@@ -770,6 +801,7 @@
     max_margin_decline_bps: Number(document.getElementById('al-margin').value),
     digest_enabled: document.getElementById('al-digest').checked,
     urgent_enabled: document.getElementById('al-urgent').checked,
+    journal_reviews: document.getElementById('al-journal').checked,
   });
   async function saveAlerts() {
     const body = alertBody();
@@ -800,6 +832,22 @@
     }
     loadAlertEvents();
   };
+  async function loadJournalReviews() {
+    if (!state.decisionJournal.length) {
+      state.journalReviews = { entries: [], source: null };
+      state.journalReviewsError = false;
+      if (state.activeTab === 'journal') renderJournal();
+      return;
+    }
+    try {
+      state.journalReviews = await api('/api/journal/reviews');
+      state.journalReviewsError = Boolean(state.journalReviews?.error);
+    } catch {
+      state.journalReviews = state.journalReviews ?? { entries: [], source: null };
+      state.journalReviewsError = true;
+    }
+    if (state.activeTab === 'journal') renderJournal();
+  }
   async function loadAlerts() {
     try { state.alerts = await api('/api/alerts/settings'); state.alertsError = false; } catch { state.alertsError = true; }
     await loadAlertEvents(false);
@@ -967,6 +1015,7 @@
     if (location.hash.slice(1) !== tab) history.replaceState(null, '', `#${tab}`);
     renderChrome();
     renderTab();
+    if (tab === 'journal') loadJournalReviews();
     window.scrollTo({ top: 0 });
   };
   window.setConcentrationTab = (t) => { state.concTab = t; renderOverview(); };
@@ -1118,6 +1167,7 @@
 
     refreshData();
     loadAlerts();
+    if (state.activeTab === 'journal') loadJournalReviews();
   }
 
   window.addEventListener('DOMContentLoaded', () => {
