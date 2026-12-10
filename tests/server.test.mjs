@@ -82,6 +82,17 @@ test("sign-up requires accepting the Terms and stores the chosen theme", async (
   assert.equal(ok.status, 200);
   const v = await call("/api/verify", { code: ok.data.previewCode });
   assert.equal(v.status, 200);
+  const secure = await fetch(`${BASE}/api/signin`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-forwarded-proto": "https" },
+    body: JSON.stringify({ email, password: "longenough1" }),
+  });
+  const sessionCookie = (secure.headers.getSetCookie?.() ?? []).join("\n");
+  assert.equal(secure.status, 200);
+  assert.match(sessionCookie, /sf_session=/);
+  assert.match(sessionCookie, /HttpOnly/);
+  assert.match(sessionCookie, /Secure/);
+  assert.doesNotMatch(sessionCookie, /@/);
   assert.equal(v.data.redirect, "/onboarding");
   const me = await call("/api/me");
   assert.equal(me.data.theme, "dark");
@@ -140,4 +151,32 @@ test("dashboard shell has the theme, localized strings and no sample data", asyn
   assert.match(r.text, /window\.SF_STRINGS = \{/);
   assert.match(r.text, /6- and 12-month journal review emails/);
   for (const sample of ["20.5", "investor@signalfolio.app", "Timing Alpha", "Reverse DCF", "Thesis Intact", "Fwd P/E"]) assert.ok(!r.text.includes(sample), sample);
+});
+
+test("responses carry security headers and refuse oversized bodies", async () => {
+  const https = await fetch(`${BASE}/healthz`, { headers: { "x-forwarded-proto": "https" } });
+  assert.match(https.headers.get("content-security-policy"), /default-src 'self'/);
+  assert.match(https.headers.get("content-security-policy"), /frame-ancestors 'none'/);
+  assert.equal(https.headers.get("x-frame-options"), "DENY");
+  assert.equal(https.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(https.headers.get("referrer-policy"), "same-origin");
+  assert.match(https.headers.get("strict-transport-security") ?? "", /max-age=15552000/);
+  const http = await fetch(`${BASE}/healthz`);
+  assert.equal(http.headers.get("strict-transport-security"), null);
+  const oversized = await fetch(`${BASE}/api/signin`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "a@b.co", password: "x".repeat(300 * 1024) }),
+  });
+  assert.equal(oversized.status, 413);
+});
+
+test("sign-in and public pages are rate limited", async () => {
+  const headers = { "content-type": "application/json", "cf-connecting-ip": "203.0.113.50" };
+  const body = JSON.stringify({ email: "nobody-rate@example.com", password: "not-a-real-password" });
+  for (let i = 0; i < 8; i++) assert.equal((await fetch(`${BASE}/api/signin`, { method: "POST", headers, body })).status, 401);
+  assert.equal((await fetch(`${BASE}/api/signin`, { method: "POST", headers, body })).status, 429);
+  const pageHeaders = { "cf-connecting-ip": "203.0.113.51" };
+  for (let i = 0; i < 60; i++) assert.equal((await fetch(`${BASE}/robots.txt`, { headers: pageHeaders })).status, 200);
+  assert.equal((await fetch(`${BASE}/robots.txt`, { headers: pageHeaders })).status, 429);
 });

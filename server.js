@@ -5,8 +5,9 @@ import { fileURLToPath } from "node:url";
 import { sql } from "./lib/db.js";
 import {
   hashPassword, verifyPassword, createSession, userForToken, destroySession,
-  normalizeEmail, isValidEmail, rateLimited, SESSION_COOKIE,
+  normalizeEmail, isValidEmail, rateLimited, clientIp, SESSION_COOKIE,
 } from "./lib/auth.js";
+import { redact } from "./lib/redact.js";
 import { t, pickLang, langFromHeader, LANGS, LANG_LABELS, fmt } from "./lib/i18n.js";
 import { getAlertSettings, evaluateUser, sendTestAlert, startScheduler, runAllAlerts, EmailNotConfigured } from "./lib/alerts.js";
 import { timingSafeEqual } from "node:crypto";
@@ -56,13 +57,37 @@ function cookie(req, name, value, maxAge, httpOnly = true) {
     .filter(Boolean).join("; ");
 }
 
-function send(res, status, body, headers = {}) {
-  res.writeHead(status, {
+// Tailwind's browser build compiles on the page, and the screens use inline scripts,
+// so script-src cannot drop 'unsafe-inline' or 'unsafe-eval' without restyling the site.
+// Everything else stays on this origin: no frames, no plugins, no other script hosts.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' https://cdn.tailwindcss.com 'unsafe-inline' 'unsafe-eval'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com",
+  "img-src 'self' data:",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join("; ");
+
+const BODY_MAX = 256 * 1024;
+
+function securityHeaders(req) {
+  const headers = {
+    "content-security-policy": CSP,
     "x-content-type-options": "nosniff",
     "referrer-policy": "same-origin",
     "x-frame-options": "DENY",
-    ...headers,
-  });
+  };
+  if (req && isHttps(req)) headers["strict-transport-security"] = "max-age=15552000";
+  return headers;
+}
+
+function send(res, status, body, headers = {}) {
+  res.writeHead(status, { ...securityHeaders(res.req), ...headers });
   res.end(body);
 }
 const json = (res, status, data, headers = {}) =>
@@ -70,14 +95,15 @@ const json = (res, status, data, headers = {}) =>
 const html = (res, body, status = 200, headers = {}) => send(res, status, body, { "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", ...headers });
 const redirect = (res, to, headers = {}) => send(res, 303, "", { location: to, ...headers });
 
-async function readJson(req, limit = 1_000_000) {
+async function readJson(req, limit = BODY_MAX) {
+  const cap = Math.min(limit, BODY_MAX);
   const type = String(req.headers["content-type"] ?? "");
   if (!type.includes("application/json")) throw Object.assign(new Error("Expected JSON"), { status: 415 });
   let size = 0;
   const chunks = [];
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > limit) throw Object.assign(new Error("Payload too large"), { status: 413 });
+    if (size > cap) throw Object.assign(new Error("Payload too large"), { status: 413 });
     chunks.push(chunk);
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
@@ -94,7 +120,7 @@ function sameOrigin(req) {
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const clientIp = (req) => String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
+const PUBLIC_PAGES = new Set(["/", "/signin", "/signup", "/terms", "/privacy", "/disclaimer", "/robots.txt"]);
 
 // ---------------------------------------------------------------------------
 // Portfolio storage rules
@@ -737,14 +763,27 @@ async function serveFile(res, path, type, cacheControl = "no-cache") {
 }
 
 async function handle(req, res) {
+  res.req = req;
   const url = new URL(req.url, "http://local");
   const path = url.pathname;
+  const method = req.method;
+  const declared = Number(req.headers["content-length"]);
+  if (Number.isFinite(declared) && declared > BODY_MAX) {
+    send(res, 413, "Payload too large\n", { "content-type": "text/plain; charset=utf-8", "connection": "close" });
+    req.destroy();
+    return;
+  }
+  if (method === "GET" && (PUBLIC_PAGES.has(path) || path.startsWith("/public/") || path === "/favicon.svg" || path === "/favicon.ico")) {
+    const bucket = path.startsWith("/public/") ? "static" : path;
+    const limit = bucket === "static" ? 120 : 60;
+    if (rateLimited(`get:${clientIp(req)}:${bucket}`, limit, 60_000)) {
+      return send(res, 429, "Too many requests\n", { "content-type": "text/plain; charset=utf-8", "retry-after": "60", "cache-control": "no-store" });
+    }
+  }
   const cookies = parseCookies(req);
   const user = await userForToken(cookies[SESSION_COOKIE]);
   const lang = pickLang(user?.language ?? cookies.sf_lang ?? langFromHeader(req.headers["accept-language"]));
   const themePref = pickTheme(user?.theme) ?? pickTheme(cookies[THEME_COOKIE]);
-  const method = req.method;
-
   if (method !== "GET" && method !== "HEAD" && !sameOrigin(req)) return json(res, 403, { error: "bad_origin" });
 
   if (method === "GET" && path === "/healthz") {
@@ -807,9 +846,12 @@ async function handle(req, res) {
   }
 
   if (method === "POST" && (path === "/api/signup" || path === "/api/signin")) {
-    if (rateLimited(`${path}:${clientIp(req)}`, path === "/api/signin" ? 10 : 5)) return json(res, 429, { error: "rate" });
+    const ip = clientIp(req);
+    const authWindow = 15 * 60_000;
+    if (rateLimited(`${path}:${ip}`, path === "/api/signin" ? 8 : 5, authWindow)) return json(res, 429, { error: "rate" });
     const body = await readJson(req, 10_000);
     const email = normalizeEmail(body.email);
+    if (path === "/api/signin" && rateLimited(`signin-email:${email}`, 8, authWindow)) return json(res, 429, { error: "rate" });
     const password = String(body.password ?? "");
     if (!isValidEmail(email)) return json(res, 400, { error: path === "/api/signup" ? "email" : "invalid" });
     let row;
@@ -837,7 +879,7 @@ async function handle(req, res) {
         const issued = await issueCode(row, { force: path === "/api/signup" });
         if (issued.previewCode) out.previewCode = issued.previewCode;
       } catch (err) {
-        console.error("verification email failed:", err.message);
+        console.error("verification email failed:", redact(err.message));
         out.redirect = "/verify?sent=failed";
       }
     }
@@ -862,20 +904,20 @@ async function handle(req, res) {
       return html(res, verifyPage(user, row?.left ?? 0));
     }
     if (method === "POST" && path === "/api/verify") {
-      if (rateLimited(`verify:${clientIp(req)}`, 30)) return json(res, 429, { error: "rate" });
+      if (rateLimited(`verify:${clientIp(req)}`, 8, 15 * 60_000)) return json(res, 429, { error: "rate" });
       const body = await readJson(req, 1000);
       const result = await verifyCode(user.id, body.code);
       if (!result.ok) return json(res, 400, result);
       return json(res, 200, { redirect: user.onboarded ? "/app" : "/onboarding" });
     }
     if (method === "POST" && path === "/api/verify/resend") {
-      if (rateLimited(`resend:${clientIp(req)}`, 10)) return json(res, 429, { error: "rate" });
+      if (rateLimited(`resend:${clientIp(req)}`, 4, 15 * 60_000)) return json(res, 429, { error: "rate" });
       try {
         const issued = await issueCode(user);
         if (!issued.ok) return json(res, 429, issued);
         return json(res, 200, { ok: true, previewCode: issued.previewCode, cooldown: 60 });
       } catch (err) {
-        console.error("verification email failed:", err.message);
+        console.error("verification email failed:", redact(err.message));
         return json(res, 502, { error: "send_failed" });
       }
     }
@@ -1117,7 +1159,7 @@ async function handle(req, res) {
       return json(res, 200, await evaluateUser(user.id, { force: true }));
     } catch (error) {
       if (error instanceof EmailNotConfigured) return json(res, 400, { error: "email_not_configured" });
-      return json(res, 502, { error: "send_failed", message: error.message });
+      return json(res, 502, { error: "send_failed", message: t(lang, "errGeneric") });
     }
   }
   if (method === "GET" && path === "/api/alerts/events") {
@@ -1136,7 +1178,7 @@ function publicResearch(r, user) {
 
 createServer((req, res) => {
   handle(req, res).catch((error) => {
-    console.error(`${req.method} ${req.url}: ${error.message}`);
+    console.error(`${req.method} ${String(req.url ?? "").split("?")[0].slice(0, 120)}: ${redact(error.message)}`);
     if (res.headersSent) return;
     if (req.url.startsWith("/api/") || error.status) return json(res, error.status ?? 500, { error: "server_error" });
     const c = parseCookies(req);
