@@ -14,7 +14,7 @@ import { getPriceHistory } from "./lib/market.js";
 import { mailProvider } from "./lib/mailer.js";
 import { issueCode, verifyCode, hasLiveCode, previewMode } from "./lib/verification.js";
 import { searchTickers } from "./lib/tickers.js";
-import { getResearch, evaluateRules, getQuotes, fxToUsd, toYahoo, RULES, SOURCES } from "./lib/global.js";
+import { getResearch, evaluateRules, getQuotes, fxToUsd, toYahoo, searchSymbol, RULES, SOURCES } from "./lib/global.js";
 import { getScreen, runScreen, startScreenScheduler, regionOf, UNIVERSE } from "./lib/screen.js";
 import { legal, legalDoc, LEGAL_UPDATED } from "./lib/legal.js";
 
@@ -890,7 +890,11 @@ async function handle(req, res) {
     const symbol = String(url.searchParams.get("s") ?? "").trim().toUpperCase().slice(0, 24);
     if (!symbol) return json(res, 400, { error: "symbol" });
     const q = (await getQuotes([symbol]).catch(() => ({})))[toYahoo(symbol)];
-    if (!q) return json(res, 200, { found: false });
+    if (!q) {
+      const s = await searchSymbol(symbol).catch(() => null);
+      if (!s?.found) return json(res, 200, { found: false });
+      return json(res, 200, { symbol: s.symbol, name: s.name, exchange: s.exchange, currency: null, asOf: null });
+    }
     const fx = await fxToUsd(q.currency).catch(() => null);
     const base = { symbol: q.symbol, name: q.name, exchange: q.exchange, currency: q.currency, asOf: q.marketTime };
     if (user.display_mode !== "usd") return json(res, 200, base);
