@@ -77,7 +77,10 @@
         const q = sig.quality;
         const parts = [];
         if (v?.pe?.percentile != null) parts.push(`<div><span class="text-[10px] uppercase tracking-wider text-zinc-500">${esc(L.drawer.percentile)}</span><span class="block text-sm font-mono font-semibold">${esc(pct(v.pe.percentile))}</span></div>`);
-        if (q?.quality != null) parts.push(`<div><span class="text-[10px] uppercase tracking-wider text-zinc-500">Quality</span><span class="block text-sm font-mono font-semibold">${esc(q.quality ? 'Solid' : 'Watch')}${(q.review?.length) ? ` · ${esc(L.drawer.review)}` : ''}</span></div>`);
+        if (q && (q.quality != null || q.available || q.review?.length || q.fscore?.score != null)) {
+          const label = q.quality === true ? "Solid" : q.quality === false ? "Watch" : (q.review?.length ? L.drawer.review : "—");
+          parts.push(`<div><span class="text-[10px] uppercase tracking-wider text-zinc-500">Quality</span><span class="block text-sm font-mono font-semibold">${esc(label)}</span></div>`);
+        }
         if (q?.fscore?.score != null) parts.push(`<div><span class="text-[10px] uppercase tracking-wider text-zinc-500">${esc(L.drawer.fscore)}</span><span class="block text-sm font-mono">${esc(q.fscore.score)}</span></div>`);
         const tests = sig.thesis?.rows;
         const testHtml = Array.isArray(tests) && tests.length
