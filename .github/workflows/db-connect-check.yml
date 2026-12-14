@@ -1,0 +1,53 @@
+name: db-connect-check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: Try the production Postgres login
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          node --input-type=module << 'EOF'
+          import pg from "pg";
+          import { pgConfig } from "./lib/pgconfig.js";
+          const raw = process.env.DATABASE_URL ?? "";
+          const redact = (value) => String(value ?? "")
+            .replace(/postgres(?:ql)?:\/\/\S+/gi, "[url]")
+            .replace(/[a-z0-9.-]+\.(neon\.tech|render\.com|supabase\.co)/gi, "[host]")
+            .replace(/\b\d{1,3}(?:\.\d{1,3}){3}\b/g, "[ip]")
+            .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[email]")
+            .slice(0, 500);
+          let shape = { parse: false };
+          try {
+            const u = new URL(raw);
+            shape = {
+              neon: /neon/i.test(u.hostname),
+              pooler: /pooler/i.test(u.hostname),
+              params: [...u.searchParams.keys()],
+            };
+          } catch {}
+          console.log("url", JSON.stringify(shape));
+          async function attempt(label, config) {
+            const client = new pg.Client({ ...config, connectionTimeoutMillis: 20000 });
+            try {
+              await client.connect();
+              const rows = await client.query("select 1 as n");
+              console.log(label, "ok", rows.rows[0].n);
+            } catch (error) {
+              console.log(label, "FAIL", error.code || "", redact(error.message));
+            } finally {
+              await client.end().catch(() => {});
+            }
+          }
+          const cfg = pgConfig(raw);
+          await attempt("pgConfig", cfg);
+          await attempt("no-channel", { ...cfg, enableChannelBinding: false });
+          await attempt("verify", { connectionString: cfg.connectionString, ssl: { rejectUnauthorized: true }, enableChannelBinding: true });
+          EOF
