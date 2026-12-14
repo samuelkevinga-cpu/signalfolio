@@ -1,6 +1,8 @@
 name: db-connect-check
 on:
-  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/db-connect-check.yml
 jobs:
   check:
     runs-on: ubuntu-latest
