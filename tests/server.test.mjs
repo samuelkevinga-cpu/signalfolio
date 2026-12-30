@@ -53,6 +53,7 @@ test("signed-out home is a short landing page", async () => {
   assert.match(r.text, /id="close-stage"/);
   assert.match(r.text, /home-frames\/light-01\.png/);
   assert.match(r.text, /Scroll to close the portfolio/);
+  assert.doesNotMatch(r.text, /Closed portfolio|Cartera cerrada|Carteira fechada|Portfolio closed/);
   const homeJs = await call("/public/home.js", null, "GET", { cookie: "" });
   assert.equal(homeJs.status, 200);
   assert.match(homeJs.text, /requestAnimationFrame/);
@@ -70,8 +71,10 @@ test("signed-out home is a short landing page", async () => {
   const es = await call("/", null, "GET", { cookie: "", "accept-language": "es" });
   assert.match(es.text, /Una mirada fría a una cartera/);
   assert.match(es.text, /lang="es"/);
+  assert.doesNotMatch(es.text, /Cartera cerrada|Closed portfolio/);
   const pt = await call("/", null, "GET", { cookie: "", "accept-language": "pt" });
   assert.match(pt.text, /Um olhar frio sobre uma carteira/);
+  assert.doesNotMatch(pt.text, /Carteira fechada|Closed portfolio/);
   const dark = await call("/", null, "GET", { cookie: "sf_theme=dark" });
   assert.match(dark.text, /data-theme-pref="dark"/);
   const stock = await fetch(`${BASE}/stock/TSLA`, { redirect: "manual" });

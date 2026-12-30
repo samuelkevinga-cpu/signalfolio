@@ -11,7 +11,7 @@
   }
   function src(index) {
     const n = String(index + 1).padStart(2, "0");
-    return "/public/home-frames/" + themeName() + "-" + n + ".png";
+    return "/public/home-frames/" + themeName() + "-" + n + ".png?v=name";
   }
   function show() {
     const index = Math.round(Math.min(1, Math.max(0, progress)) * (COUNT - 1));
@@ -21,10 +21,12 @@
     frame.alt = frame.dataset.baseAlt + " (" + (index + 1) + "/" + COUNT + ")";
     frame.dataset.frame = String(index + 1);
     const closed = progress > 0.72;
+    const label = document.querySelector(".stage-label");
     const kicker = document.getElementById("stage-kicker");
     const note = document.getElementById("stage-note");
-    if (kicker) kicker.textContent = closed ? kicker.dataset.closed : kicker.dataset.open;
-    if (note) note.textContent = closed ? note.dataset.closed : note.dataset.open;
+    if (label) label.hidden = closed;
+    if (kicker) kicker.textContent = kicker.dataset.open;
+    if (note) note.textContent = note.dataset.open;
   }
   function read() {
     const total = stage.offsetHeight - window.innerHeight;
@@ -43,7 +45,7 @@
   ["light", "dark"].forEach((theme) => {
     for (let i = 1; i <= COUNT; i++) {
       const img = new Image();
-      img.src = "/public/home-frames/" + theme + "-" + String(i).padStart(2, "0") + ".png";
+      img.src = "/public/home-frames/" + theme + "-" + String(i).padStart(2, "0") + ".png?v=name";
     }
   });
   window.addEventListener("scroll", onScroll, { passive: true });
