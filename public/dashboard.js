@@ -5,7 +5,7 @@
     en: {
       skip: 'Skip to content', close: 'Close', cancel: 'Cancel', retry: 'Try again', loading: 'Loading…', save: 'Save', remove: 'Remove', edit: 'Edit', na: '—',
       tabs: { overview: 'Overview', performance: 'Performance', 'risk-radar': 'Risk Radar', opportunities: 'Opportunities', journal: 'Journal', alerts: 'Alerts' },
-      settings: 'Settings', signOut: 'Sign out', language: 'Language',
+      settings: 'Settings', signOut: 'Sign out', language: 'Language', theme: 'Theme', themeSystem: 'System', themeLight: 'Light', themeDark: 'Dark',
       strip: {
         value: 'Portfolio value', privacy: 'Display', privacyValue: 'Privacy · % only', today: 'Today', ytd: 'YTD vs SPY', ytdHint: 'Today’s weights held since Jan 1, from daily closes. Not your actual trades.',
         gain: 'Gain vs net invested', holdings: 'Holdings', attention: '{n} need attention', band: '{n} outside target band', allClear: 'All holdings within rules',
@@ -75,7 +75,7 @@
     es: {
       skip: 'Saltar al contenido', close: 'Cerrar', cancel: 'Cancelar', retry: 'Reintentar', loading: 'Cargando…', save: 'Guardar', remove: 'Quitar', edit: 'Editar', na: '—',
       tabs: { overview: 'Resumen', performance: 'Rendimiento', 'risk-radar': 'Radar de riesgos', opportunities: 'Oportunidades', journal: 'Diario', alerts: 'Alertas' },
-      settings: 'Configuración', signOut: 'Cerrar sesión', language: 'Idioma',
+      settings: 'Configuración', signOut: 'Cerrar sesión', language: 'Idioma', theme: 'Tema', themeSystem: 'Sistema', themeLight: 'Claro', themeDark: 'Oscuro',
       strip: {
         value: 'Valor de la cartera', privacy: 'Visualización', privacyValue: 'Privado · solo %', today: 'Hoy', ytd: 'En el año vs SPY', ytdHint: 'Pesos de hoy mantenidos desde el 1 de enero, con cierres diarios. No son tus operaciones reales.',
         gain: 'Ganancia vs capital invertido', holdings: 'Posiciones', attention: '{n} requieren atención', band: '{n} fuera de la banda objetivo', allClear: 'Todas las posiciones dentro de las reglas',
@@ -145,7 +145,7 @@
     pt: {
       skip: 'Pular para o conteúdo', close: 'Fechar', cancel: 'Cancelar', retry: 'Tentar novamente', loading: 'Carregando…', save: 'Salvar', remove: 'Remover', edit: 'Editar', na: '—',
       tabs: { overview: 'Visão geral', performance: 'Desempenho', 'risk-radar': 'Radar de risco', opportunities: 'Oportunidades', journal: 'Diário', alerts: 'Alertas' },
-      settings: 'Configurações', signOut: 'Sair', language: 'Idioma',
+      settings: 'Configurações', signOut: 'Sair', language: 'Idioma', theme: 'Tema', themeSystem: 'Sistema', themeLight: 'Claro', themeDark: 'Escuro',
       strip: {
         value: 'Valor da carteira', privacy: 'Exibição', privacyValue: 'Privado · só %', today: 'Hoje', ytd: 'No ano vs SPY', ytdHint: 'Pesos de hoje mantidos desde 1º de janeiro, com fechamentos diários. Não são suas operações reais.',
         gain: 'Ganho vs capital investido', holdings: 'Posições', attention: '{n} exigem atenção', band: '{n} fora da faixa da meta', allClear: 'Todas as posições dentro das regras',
@@ -336,7 +336,12 @@
         class="px-3 py-1.5 rounded-md text-[13px] transition-colors inline-flex items-center gap-1.5 ${active ? 'bg-white text-zinc-900 font-semibold shadow-sm' : 'text-zinc-600 hover:text-zinc-900 font-medium'}">
         ${esc(L.tabs[t])}${badge ? `<span class="px-1.5 rounded-full text-[10px] font-mono font-semibold bg-amber-100 text-amber-800 tabular-nums">${badge}</span>` : ''}</button>`;
     }).join('');
+    const themeNow = window.sfTheme?.get?.() || 'system';
     const actions = `
+      <label for="sf-theme-select-X" class="sr-only">${esc(L.theme)}</label>
+      <select id="sf-theme-select-X" translate="no" onchange="sfTheme.set(this.value)" class="h-8 pl-2 pr-6 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800">
+        ${[['system', L.themeSystem], ['light', L.themeLight], ['dark', L.themeDark]].map(([v, label]) => `<option value="${v}" ${v === themeNow ? 'selected' : ''}>${esc(label)}</option>`).join('')}
+      </select>
       <label for="sf-lang-select-X" class="sr-only">${esc(L.language)}</label>
       <select id="sf-lang-select-X" translate="no" onchange="SF.setLanguage(this.value)" class="h-8 pl-2 pr-6 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800">
         ${['en', 'es', 'pt'].map((l) => `<option value="${l}" ${l === lang ? 'selected' : ''}>${l.toUpperCase()}</option>`).join('')}
@@ -351,8 +356,8 @@
           <span class="sr-only">${esc(L.signOut)}</span>
         </button>
       </form>`;
-    document.getElementById('header-actions').innerHTML = actions.replaceAll('sf-lang-select-X', 'sf-lang-select');
-    document.getElementById('header-actions-mobile').innerHTML = actions.replaceAll('sf-lang-select-X', 'sf-lang-select-m');
+    document.getElementById('header-actions').innerHTML = actions.replaceAll('sf-lang-select-X', 'sf-lang-select').replaceAll('sf-theme-select-X', 'sf-theme-select');
+    document.getElementById('header-actions-mobile').innerHTML = actions.replaceAll('sf-lang-select-X', 'sf-lang-select-m').replaceAll('sf-theme-select-X', 'sf-theme-select-m');
   }
 
   function stat(label, value, { title = '', cls = '' } = {}) {
@@ -553,8 +558,8 @@
     const W = 920, H = 300, P = { l: 48, r: 12, t: 12, b: 28 };
     const series = [];
     if (d.portfolio) series.push({ key: 'portfolio', vals: d.portfolio, color: 'rgb(var(--zinc-900))', label: L.perf.portfolio });
-    if (state.showSpy && d.benchmarks.SPY) series.push({ key: 'SPY', vals: d.benchmarks.SPY, color: 'rgb(var(--sky-600))', label: 'SPY' });
-    if (state.showQqq && d.benchmarks.QQQ) series.push({ key: 'QQQ', vals: d.benchmarks.QQQ, color: 'rgb(var(--violet-600))', label: 'QQQ' });
+    if (state.showSpy && d.benchmarks.SPY) series.push({ key: 'SPY', vals: d.benchmarks.SPY, color: 'var(--seg-1)', label: 'SPY' });
+    if (state.showQqq && d.benchmarks.QQQ) series.push({ key: 'QQQ', vals: d.benchmarks.QQQ, color: 'var(--seg-2)', label: 'QQQ' });
     const all = series.flatMap((s) => s.vals).concat([0]);
     let lo = Math.min(...all), hi = Math.max(...all);
     const pad = Math.max(1, (hi - lo) * 0.08);
@@ -567,7 +572,7 @@
     const grid = [];
     for (let v = Math.ceil(lo / tick) * tick; v <= hi; v += tick) {
       grid.push(`<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="rgb(var(--zinc-200))" stroke-width="1" ${Math.abs(v) < 1e-9 ? '' : 'stroke-dasharray="3 4"'} />
-        <text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="rgb(var(--zinc-500))" font-family="JetBrains Mono, monospace">${esc(pct(v, Math.abs(tick) < 1 ? 1 : 0))}</text>`);
+        <text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="rgb(var(--zinc-500))" font-family="Inter, sans-serif">${esc(pct(v, Math.abs(tick) < 1 ? 1 : 0))}</text>`);
     }
     const labels = [0, Math.floor(n / 3), Math.floor((2 * n) / 3), n - 1].map((i) => `<text x="${x(i)}" y="${H - 8}" text-anchor="${i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'}" font-size="11" fill="rgb(var(--zinc-500))">${esc(fmtDate(d.dates[i], { month: 'short', day: 'numeric' }))}</text>`).join('');
     const paths = series.map((s) => `<path class="chart-line" stroke="${s.color}" d="${s.vals.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')}" />`).join('');

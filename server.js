@@ -171,7 +171,7 @@ async function savePortfolio(userId, data) {
 // ---------------------------------------------------------------------------
 // Pages
 // ---------------------------------------------------------------------------
-const SELECT_CLS = "h-9 pl-2 pr-7 rounded-lg border border-zinc-200 bg-white text-xs font-semibold text-zinc-800 focus:outline-none focus:border-zinc-500";
+const SELECT_CLS = "h-8 pl-2.5 pr-7 rounded-lg border border-zinc-200 bg-white text-xs font-medium text-zinc-900 focus:outline-none focus:border-zinc-500";
 
 function langSelect(lang) {
   return `<label class="sr-only" for="lang-select">${esc(t(lang, "language"))}</label>
@@ -201,22 +201,23 @@ function layout(lang, title, body, { headerRight = "", themePref = null, themeCo
   ${THEME_HEAD}
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   ${TAILWIND_HEAD}
   <link rel="stylesheet" href="/public/footer.css" />
+  <link rel="stylesheet" href="/public/guide.css" />
   <script>
     async function sfSetLang(l){await fetch('/api/language',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({language:l})});location.reload();}
   </script>
 </head>
 <body class="min-h-screen flex flex-col bg-canvas text-zinc-900">
   <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2 focus:rounded-lg focus:bg-zinc-900 focus:text-white focus:text-xs">${esc(t(lang, "skipToContent"))}</a>
-  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-zinc-200">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
-      <a href="/" class="flex items-center gap-2.5 rounded-lg">
-        <span class="w-8 h-8 rounded-lg bg-zinc-900 text-white flex items-center justify-center">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8" /><path d="M17 7h4v4" /></svg>
+  <header class="sf-header">
+    <div class="sf-header-inner">
+      <a href="/" class="sf-brand">
+        <span class="sf-brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg>
         </span>
-        <span class="font-semibold text-[15px] tracking-tight">SignalFolio</span>
+        <span>SignalFolio</span>
       </a>
       <div class="flex items-center gap-2">${headerRight}${themeControl ? themeSelect(lang) : ""}${langSelect(lang)}</div>
     </div>
@@ -249,6 +250,8 @@ function publicChromePage(lang, themePref, title, body) {
   ${HEAD_META}
   ${THEME_HEAD}
   <link rel="stylesheet" href="/public/home.css" />
+  <link rel="stylesheet" href="/public/footer.css" />
+  <link rel="stylesheet" href="/public/guide.css" />
   <script>
     async function sfSetLang(l){await fetch('/api/language',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({language:l})});location.reload();}
   </script>
@@ -256,7 +259,7 @@ function publicChromePage(lang, themePref, title, body) {
 <body class="home-page">
   <header class="top">
     <div class="nav">
-      <a class="brand" href="/"><span class="mark" aria-hidden="true">↗</span> SignalFolio</a>
+      <a class="brand" href="/"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7"/><path d="M8 7h9v9"/></svg></span> SignalFolio</a>
       <div class="nav-right">
         <a class="ghost" href="/signup">${esc(c.create)}</a>
         <a class="ghost" href="/signin">${esc(c.signin)}</a>
@@ -276,7 +279,7 @@ function legalPage(lang, kind, themePref) {
   const L = legal(lang);
   return layout(lang, d.title, `
   <main class="flex-1 px-4 py-10">
-    <article class="max-w-2xl mx-auto bg-white rounded-xl border border-zinc-200 p-6 sm:p-8 shadow-sm">
+    <article class="legal-card max-w-2xl mx-auto bg-white rounded-xl border border-zinc-200 p-6 sm:p-8">
       <h1 class="text-2xl font-semibold tracking-tight">${esc(d.title)}</h1>
       <p class="text-xs text-zinc-500 mt-1">${esc(L.updated)}: ${fmt.date(lang, LEGAL_UPDATED)}</p>
       ${d.sections.map(([h, p], i) => `<section class="mt-6"><h2 class="text-sm font-semibold text-zinc-900">${i + 1}. ${esc(h)}</h2><p class="text-sm text-zinc-600 leading-relaxed mt-1">${esc(p)}</p></section>`).join("")}
@@ -291,7 +294,7 @@ function errorPage(lang, status, themePref = null) {
   return layout(lang, nf ? L.notFoundTitle : L.errorTitle, `
   <main class="flex-1 flex items-center justify-center px-4 py-16">
     <div class="text-center max-w-sm">
-      <p class="font-mono text-5xl font-bold text-zinc-300">${status}</p>
+      <p class="font-mono text-5xl font-bold text-zinc-400">${status}</p>
       <h1 class="mt-3 text-xl font-semibold tracking-tight">${esc(nf ? L.notFoundTitle : L.errorTitle)}</h1>
       <p class="mt-1 text-sm text-zinc-500">${esc(nf ? L.notFoundBody : L.errorBody)}</p>
       <a href="/" class="mt-6 inline-flex px-4 py-2.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-semibold">${esc(L.goHome)}</a>
@@ -327,9 +330,9 @@ function authPage(lang, kind, themePref) {
   return layout(lang, isUp ? t(lang, "signUp") : t(lang, "signIn"), `
   <main class="flex-1 flex items-start sm:items-center justify-center px-4 py-10">
     <div class="w-full max-w-sm">
-      <h1 class="text-xl font-semibold tracking-tight">${esc(title)}</h1>
-      <p class="text-sm text-zinc-500 mt-1">${esc(t(lang, "tagline"))}</p>
-      <form id="auth-form" class="mt-6 bg-white rounded-xl border border-zinc-200 p-5 space-y-4 shadow-sm" novalidate>
+      <h1 class="text-[22px] font-bold tracking-tight text-center">${esc(title)}</h1>
+      <p class="text-sm text-zinc-500 mt-1.5 text-center">${esc(t(lang, "tagline"))}</p>
+      <form id="auth-form" class="auth-card mt-6 bg-white rounded-2xl border border-zinc-200 p-7 space-y-4" novalidate>
         <div>
           <label for="email" class="block text-xs font-medium text-zinc-700 mb-1">${esc(t(lang, "email"))}</label>
           <input id="email" name="email" type="email" autocomplete="email" required class="w-full px-3 py-2.5 rounded-lg border border-zinc-200 text-sm focus:outline-none focus:border-zinc-500" />
@@ -386,13 +389,13 @@ function verifyPage(user, cooldownLeft = 0) {
   return layout(lang, t(lang, "verifyTitle"), `
   <main class="flex-1 flex items-start sm:items-center justify-center px-4 py-10">
     <div class="w-full max-w-sm">
-      <h1 class="text-xl font-semibold tracking-tight">${L("verifyTitle")}</h1>
-      <p class="text-sm text-zinc-500 mt-1 leading-relaxed">${L("verifyIntro", { email: maskEmail(user.email) })}</p>
+      <h1 class="text-[22px] font-bold tracking-tight text-center">${L("verifyTitle")}</h1>
+      <p class="text-sm text-zinc-500 mt-1.5 leading-relaxed text-center">${L("verifyIntro", { email: maskEmail(user.email) })}</p>
       <div id="preview-box" class="hidden mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
         <p class="text-[11px] text-amber-900 leading-relaxed">${L("previewBanner")}</p>
         <p id="preview-code" class="mt-2 font-mono text-2xl font-bold tracking-[0.35em] text-amber-950" translate="no"></p>
       </div>
-      <form id="verify-form" class="mt-5 bg-white rounded-xl border border-zinc-200 p-5 space-y-4 shadow-sm" novalidate>
+      <form id="verify-form" class="auth-card mt-5 bg-white rounded-2xl border border-zinc-200 p-7 space-y-4" novalidate>
         <div>
           <label for="code" class="block text-xs font-medium text-zinc-700 mb-1">${L("verifyCode")}</label>
           <input id="code" name="code" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" maxlength="6" required
@@ -482,7 +485,7 @@ function settingsPage(user, portfolio, alertSettings, onboarding) {
       <div class="grid grid-cols-3 gap-2 sm:gap-3 mt-3 max-w-lg" role="radiogroup" aria-labelledby="appearance-h">
         ${THEMES.map((v) => `<label class="flex flex-col items-center gap-2 p-3 rounded-xl border border-zinc-200 cursor-pointer has-[:checked]:border-zinc-900 has-[:checked]:bg-zinc-50 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sky-500">
           <input type="radio" name="theme" value="${v}" class="sr-only" ${user.theme === v ? "checked" : ""} />
-          <span class="w-full h-10 rounded-lg border border-zinc-300 overflow-hidden flex" aria-hidden="true">${v === "system" ? '<span class="flex-1" style="background:#f3f3f5"></span><span class="flex-1" style="background:#202125"></span>' : `<span class="flex-1" style="background:${v === "light" ? "#f3f3f5" : "#202125"}"></span>`}</span>
+          <span class="w-full h-10 rounded-lg border border-zinc-300 overflow-hidden flex" aria-hidden="true">${v === "system" ? '<span class="flex-1" style="background:#F4F5F7"></span><span class="flex-1" style="background:#0B0D10"></span>' : `<span class="flex-1" style="background:${v === "light" ? "#F4F5F7" : "#0B0D10"}"></span>`}</span>
           <span class="text-xs font-semibold">${L(`theme_${v}`)}</span>
         </label>`).join("")}
       </div>
@@ -980,6 +983,7 @@ async function handle(req, res) {
     return html(res, layout(lang, symbol, `
     <main class="stock-page" id="stock-root" data-symbol="${esc(symbol)}"></main>
     <link rel="stylesheet" href="/public/stock.css" />
+    <link rel="stylesheet" href="/public/guide.css" />
     <script src="/public/stock.js"></script>
     <script src="/public/stock-hover.js"></script>`, { themePref, headerRight: `<a href="/app" class="text-xs font-semibold">${esc(t(lang, "backToDashboard"))}</a>` }));
   }

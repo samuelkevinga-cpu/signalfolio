@@ -60,13 +60,20 @@
     const all = A.concat(B).map((p) => p[1]);
     if (!all.length) { svg.innerHTML = ""; return; }
     const min = Math.min(...all), max = Math.max(...all), span = max - min || 1;
-    const line = (pts) => pts.map((p, i) => {
-      const x = 20 + (i / Math.max(1, pts.length - 1)) * 960;
-      const y = 16 + (1 - (p[1] - min) / span) * 240;
-      return x.toFixed(1) + "," + y.toFixed(1);
-    }).join(" ");
-    svg.innerHTML = `<polyline fill="none" stroke="#0b5cad" stroke-width="2.5" points="${line(A)}" />` +
-      (B.length ? `<polyline fill="none" stroke="#9a5b12" stroke-width="2.5" points="${line(B)}" />` : "");
+    const padL = 46, padR = 16, padT = 16, padB = 28, W = 1000, H = 280;
+    const xOf = (i, n) => padL + (i / Math.max(1, n - 1)) * (W - padL - padR);
+    const yOf = (v) => padT + (1 - (v - min) / span) * (H - padT - padB);
+    const line = (pts) => pts.map((p, i) => xOf(i, pts.length).toFixed(1) + "," + yOf(p[1]).toFixed(1)).join(" ");
+    const dark = document.documentElement.classList.contains("dark");
+    const grid = [0, 0.5, 1].map((r) => {
+      const v = max - r * span;
+      const y = padT + r * (H - padT - padB);
+      return `<line x1="${padL}" x2="${W - padR}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="currentColor" stroke-opacity="0.16" /><text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="currentColor" fill-opacity="0.7" font-size="12" font-family="Inter, sans-serif">${v.toFixed(0)}</text>`;
+    }).join("");
+    svg.setAttribute("color", dark ? "#94A3B8" : "#475569");
+    svg.innerHTML = grid +
+      `<polyline fill="none" stroke="${dark ? "#60A5FA" : "#2563EB"}" stroke-width="2.4" stroke-linejoin="round" points="${line(A)}" />` +
+      (B.length ? `<polyline fill="none" stroke="${dark ? "#FBBF24" : "#D97706"}" stroke-width="2.4" stroke-linejoin="round" points="${line(B)}" />` : "");
   }
   function render() {
     if (!data) return;
@@ -76,7 +83,11 @@
     document.getElementById("panel-finance").classList.toggle("hidden", tab !== "finance");
     if (tab === "graphic") {
       draw(document.getElementById("price-chart"), data.chart || [], data.peerChart || []);
-      document.getElementById("chart-legend").textContent = data.peer ? `${data.symbol} · ${data.peer}` : data.symbol;
+      const dark = document.documentElement.classList.contains("dark");
+      const stockColor = dark ? "#60A5FA" : "#2563EB";
+      const peerColor = dark ? "#FBBF24" : "#D97706";
+      document.getElementById("chart-legend").innerHTML = `<span style="display:inline-flex;align-items:center;gap:6px"><span style="width:10px;height:2px;background:${stockColor};display:inline-block"></span>${data.symbol}</span>` +
+        (data.peer ? ` <span style="display:inline-flex;align-items:center;gap:6px;margin-left:12px"><span style="width:10px;height:2px;background:${peerColor};display:inline-block"></span>${data.peer}</span>` : "");
     }
     if (tab === "ratios") {
       const rows = [["pe", "pe"], ["gross", "pct"], ["operating", "pct"], ["net", "pct"], ["roe", "pct"], ["fcfYield", "pct"], ["revenueGrowth", "pct"], ["roic", "pct"]];
@@ -112,7 +123,6 @@
     peer = data.peer || "";
     const options = (data.peers || []).map((p) => `<option value="${p}" ${p === peer ? "selected" : ""}>${p}</option>`).join("");
     root.innerHTML = `
-      <p><a href="/app">${L.back}</a></p>
       <p class="stock-banner">${L.note}</p>
       <p class="meta">${typeof data.industry === "string" ? data.industry : ""}</p>
       <h1><button type="button" class="sf-ticker" data-stock="${data.symbol}">${data.symbol}</button> <span class="name">${data.name || ""}</span></h1>

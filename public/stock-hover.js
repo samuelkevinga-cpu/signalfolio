@@ -31,7 +31,9 @@
       return x.toFixed(1) + "," + y.toFixed(1);
     }).join(" ");
     const up = values.at(-1) >= values[0];
-    return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Last year"><polyline fill="none" stroke="${up ? "#0c7a43" : "#b42318"}" stroke-width="2" points="${pts}" /></svg>`;
+    const dark = document.documentElement.classList.contains("dark");
+    const stroke = up ? (dark ? "#34D399" : "#059669") : (dark ? "#F87171" : "#DC2626");
+    return `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Last year"><polyline fill="none" stroke="${stroke}" stroke-width="2" points="${pts}" /></svg>`;
   }
   function place(anchor) {
     const r = anchor.getBoundingClientRect();

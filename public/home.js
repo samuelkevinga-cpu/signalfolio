@@ -17,7 +17,8 @@
     const index = Math.round(Math.min(1, Math.max(0, progress)) * (COUNT - 1));
     const next = src(index);
     if (frame.getAttribute("src") !== next) frame.setAttribute("src", next);
-    frame.alt = "Portfolio close sequence, frame " + (index + 1) + " of " + COUNT;
+    if (!frame.dataset.baseAlt) frame.dataset.baseAlt = frame.alt;
+    frame.alt = frame.dataset.baseAlt + " (" + (index + 1) + "/" + COUNT + ")";
     frame.dataset.frame = String(index + 1);
     const closed = progress > 0.72;
     const kicker = document.getElementById("stage-kicker");
