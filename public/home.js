@@ -4,6 +4,7 @@
   if (!frame || !stage) return;
   const COUNT = 10;
   let progress = 0;
+  let ticking = false;
 
   function themeName() {
     return document.documentElement.classList.contains("dark") ? "dark" : "light";
@@ -30,13 +31,21 @@
     progress = total <= 0 ? 0 : Math.min(1, Math.max(0, -top / total));
     show();
   }
+  function onScroll() {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      ticking = false;
+      read();
+    });
+  }
   ["light", "dark"].forEach((theme) => {
     for (let i = 1; i <= COUNT; i++) {
       const img = new Image();
       img.src = "/public/home-frames/" + theme + "-" + String(i).padStart(2, "0") + ".png";
     }
   });
-  window.addEventListener("scroll", read, { passive: true });
+  window.addEventListener("scroll", onScroll, { passive: true });
   window.addEventListener("resize", read);
   new MutationObserver(show).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   read();

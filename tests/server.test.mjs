@@ -52,6 +52,11 @@ test("signed-out home is a short landing page", async () => {
   assert.doesNotMatch(r.text, /id="auth-form"/);
   assert.match(r.text, /id="close-stage"/);
   assert.match(r.text, /home-frames\/light-01\.png/);
+  assert.match(r.text, /Scroll to close the portfolio/);
+  const homeJs = await call("/public/home.js", null, "GET", { cookie: "" });
+  assert.equal(homeJs.status, 200);
+  assert.match(homeJs.text, /requestAnimationFrame/);
+  assert.match(homeJs.text, /addEventListener\("scroll"/);
   assert.match(r.text, /About us/);
   assert.match(r.text, /Follow us/);
   assert.match(r.text, /hello@signalfolio\.example/);
