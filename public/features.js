@@ -110,7 +110,7 @@
         const body = rows.length ? `<form id="watchlist-form" class="space-y-4">
           <div class="overflow-x-auto -mx-5 px-5"><table class="w-full text-sm"><thead><tr class="border-b border-zinc-200 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
             <th class="pb-2 text-left">${esc(L.watchlist.ticker)}</th><th class="pb-2 text-right">${esc(L.watchlist.buyBelow)}</th><th class="pb-2 text-left">${esc(L.watchlist.note)}</th><th class="pb-2 text-right"></th></tr></thead><tbody class="divide-y divide-zinc-100">
-            ${rows.map((w, i) => `<tr><td class="py-2 font-mono font-semibold">${esc(w.ticker)}</td>
+            ${rows.map((w, i) => `<tr><td class="py-2 font-mono font-semibold"><button type="button" class="sf-ticker" data-stock="${esc(w.ticker)}">${esc(w.ticker)}</button></td>
               <td class="py-2 text-right"><input name="buy-${i}" type="number" step="0.01" value="${w.buyBelow ?? ''}" class="w-28 px-2 py-1 rounded border border-zinc-200 text-xs font-mono text-right" /></td>
               <td class="py-2"><input name="note-${i}" type="text" maxlength="300" value="${esc(w.note || '')}" class="w-full px-2 py-1 rounded border border-zinc-200 text-xs" /></td>
               <td class="py-2 text-right"><button type="button" onclick="SFFeatures.removeWatch(${i})" class="text-xs font-semibold text-rose-700">${esc(h.L.remove)}</button></td></tr>`).join('')}

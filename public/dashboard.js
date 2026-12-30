@@ -425,7 +425,7 @@
         : `<span class="text-zinc-500">/ ${tsum > 0 ? esc(pct(target)) : L.na}</span>`;
       return `<tr class="group hover:bg-zinc-50 cursor-pointer" onclick="openHoldingDetailDrawer('${esc(h.ticker)}')">
         <td class="py-2.5 pr-2"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full shrink-0" style="background:var(--seg-${(i % 8) + 1})" aria-hidden="true"></span>
-          <div class="min-w-0"><button type="button" class="font-semibold text-[13px] group-hover:underline text-left" onclick="event.stopPropagation(); openHoldingDetailDrawer('${esc(h.ticker)}')">${esc(h.ticker)}</button>
+          <div class="min-w-0"><button type="button" class="sf-ticker font-semibold text-[13px] text-left" data-stock="${esc(h.ticker)}">${esc(h.ticker)}</button>
           <div class="text-[11px] text-zinc-500 truncate max-w-[120px] sm:max-w-[170px]">${esc(r?.name || h.name || '')}</div></div></div></td>
         <td class="py-2.5 px-2 text-right font-mono text-xs tabular-nums whitespace-nowrap"><strong>${esc(pct(w.weight))}</strong> ${targetCell}</td>
         <td class="py-2.5 px-2 text-right font-mono text-xs tabular-nums ${tsum > 0 ? (Math.abs(drift) < 0.05 ? 'text-zinc-500' : drift > 0 ? 'text-amber-800' : 'text-sky-700') : 'text-zinc-400'}">${tsum > 0 ? esc(pct(drift, 1, true)) : L.na}</td>

@@ -11,6 +11,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <!--TAILWIND_HEAD-->
+  <link rel="stylesheet" href="/public/footer.css" />
+  <link rel="stylesheet" href="/public/stock.css" />
   <style>
     @keyframes sf-fade { from { opacity: 0; } to { opacity: 1; } }
     @keyframes sf-slide { from { transform: translateX(100%); } to { transform: translateX(0); } }
@@ -85,16 +87,7 @@
     <section id="view-alerts" class="hidden space-y-5"></section>
   </main>
 
-  <footer class="border-t border-zinc-200 bg-white mt-6">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row gap-2 sm:items-center justify-between text-[11px] text-zinc-500">
-      <p id="sf-footer-note"></p>
-      <nav aria-label="Legal" class="flex gap-4">
-        <a id="sf-footer-terms" class="hover:text-zinc-900 hover:underline" href="/terms"></a>
-        <a id="sf-footer-privacy" class="hover:text-zinc-900 hover:underline" href="/privacy"></a>
-        <a id="sf-footer-disclaimer" class="hover:text-zinc-900 hover:underline" href="/disclaimer"></a>
-      </nav>
-    </div>
-  </footer>
+  <!--SITE_FOOTER-->
 
   <div id="drawer-backdrop" class="hidden fixed inset-0 z-40 bg-backdrop/50 anim-fade" onclick="closeDrawer()"></div>
   <aside id="slide-over-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-header-content" class="hidden fixed inset-y-0 right-0 z-50 w-full max-w-xl bg-white border-l border-zinc-200 shadow-2xl flex flex-col anim-slide">
@@ -156,5 +149,6 @@
   <script src="/public/research.js"></script>
   <script src="/public/features.js"></script>
   <script src="/public/dashboard.js"></script>
+  <script src="/public/stock-hover.js"></script>
 </body>
 </html>

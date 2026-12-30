@@ -426,7 +426,7 @@ window.SFResearch = (() => {
       return `<article class="bg-white rounded-xl border ${border} p-5 shadow-2xs" aria-label="${esc(h.ticker)}">
         <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-zinc-100">
           <div class="flex items-center gap-3 flex-wrap min-w-0">
-            <button onclick="openHoldingDetailDrawer('${esc(h.ticker)}')" class="text-base font-bold text-zinc-900 hover:underline" translate="no">${esc(h.ticker)}</button>
+            <button type="button" class="sf-ticker text-base font-bold text-zinc-900" data-stock="${esc(h.ticker)}" translate="no">${esc(h.ticker)}</button>
             <span class="text-sm font-medium text-zinc-700" translate="no">${esc(r?.name || h.name)}</span>
             <span class="px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-zinc-100 text-zinc-700 tabular-nums" translate="no">${esc(pct(weight))}</span>
             <span translate="no">${statusPill(s, h.exitBreached)}</span>
@@ -464,7 +464,7 @@ window.SFResearch = (() => {
         <div class="flex items-start justify-between gap-3 mb-2">
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-base font-bold text-zinc-900">${esc(o.symbol)}</span>
+              <button type="button" class="sf-ticker text-base font-bold text-zinc-900" data-stock="${esc(o.symbol)}">${esc(o.symbol)}</button>
               <span class="text-sm font-medium text-zinc-700">${esc(o.name)}</span>
               ${inPort ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${esc(L.inPortfolio)}</span>` : ''}
             </div>

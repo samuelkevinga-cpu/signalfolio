@@ -50,11 +50,18 @@ test("signed-out home is a short landing page", async () => {
   assert.match(r.text, /id="theme-select"/);
   assert.match(r.text, /id="lang-select"/);
   assert.doesNotMatch(r.text, /id="auth-form"/);
-  assert.match(r.text, /Real filings/);
-  assert.match(r.text, /Valuation vs its own history/);
-  assert.match(r.text, /Concentration/);
-  assert.match(r.text, /Watchlist/);
-  assert.match(r.text, /Alerts/);
+  assert.match(r.text, /id="close-stage"/);
+  assert.match(r.text, /home-frames\/light-01\.png/);
+  assert.match(r.text, /About us/);
+  assert.match(r.text, /Follow us/);
+  assert.match(r.text, /hello@signalfolio\.example/);
+  assert.match(r.text, /© 2026 SignalFolio/);
+  const about = await call("/about", null, "GET", { cookie: "" });
+  assert.equal(about.status, 200);
+  assert.match(about.text, /About us/);
+  const contact = await call("/contact", null, "GET", { cookie: "" });
+  assert.equal(contact.status, 200);
+  assert.match(contact.text, /placeholder/);
   const es = await call("/", null, "GET", { cookie: "", "accept-language": "es" });
   assert.match(es.text, /Una mirada fría a una cartera/);
   assert.match(es.text, /lang="es"/);
@@ -62,6 +69,11 @@ test("signed-out home is a short landing page", async () => {
   assert.match(pt.text, /Um olhar frio sobre uma carteira/);
   const dark = await call("/", null, "GET", { cookie: "sf_theme=dark" });
   assert.match(dark.text, /data-theme-pref="dark"/);
+  const stock = await fetch(`${BASE}/stock/TSLA`, { redirect: "manual" });
+  assert.equal(stock.status, 303);
+  assert.equal(stock.headers.get("location"), "/signin");
+  const hover = await fetch(`${BASE}/api/stock/hover?s=TSLA`);
+  assert.equal(hover.status, 401);
 });
 
 test("theme cookie is applied before sign-in", async () => {

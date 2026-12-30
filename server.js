@@ -27,6 +27,8 @@ import { signalsForPortfolio } from "./lib/signals.js";
 import { evaluateTests, narrativeFlags, defaultTests } from "./lib/thesis.js";
 import { aiStatus, providerChain } from "./lib/ai.js";
 import { reviewsForJournal } from "./lib/journalreview.js";
+import { homeDocument, footerHtml, simplePageBody, siteCopy } from "./lib/site-pages.js";
+import { getStockHover, getStockPage } from "./lib/stock.js";
 
 const ROOT = fileURLToPath(new URL(".", import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -120,7 +122,7 @@ function sameOrigin(req) {
 }
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const PUBLIC_PAGES = new Set(["/", "/signin", "/signup", "/terms", "/privacy", "/disclaimer", "/robots.txt"]);
+const PUBLIC_PAGES = new Set(["/", "/signin", "/signup", "/about", "/contact", "/terms", "/privacy", "/disclaimer", "/robots.txt"]);
 
 // ---------------------------------------------------------------------------
 // Portfolio storage rules
@@ -201,6 +203,7 @@ function layout(lang, title, body, { headerRight = "", themePref = null, themeCo
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   ${TAILWIND_HEAD}
+  <link rel="stylesheet" href="/public/footer.css" />
   <script>
     async function sfSetLang(l){await fetch('/api/language',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({language:l})});location.reload();}
   </script>
@@ -231,17 +234,41 @@ const HEAD_META = `<meta name="description" content="A cold look at a portfolio 
   <meta property="og:type" content="website" />`;
 
 function siteFooter(lang) {
-  const L = legal(lang);
-  return `<footer class="border-t border-zinc-200 bg-white">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row gap-2 sm:items-center justify-between text-[11px] text-zinc-500">
-      <p>© ${new Date().getFullYear()} SignalFolio · ${esc(L.footer)}</p>
-      <nav aria-label="Legal" class="flex gap-4">
-        <a class="hover:text-zinc-900 underline-offset-2 hover:underline" href="/terms">${esc(L.links.terms)}</a>
-        <a class="hover:text-zinc-900 underline-offset-2 hover:underline" href="/privacy">${esc(L.links.privacy)}</a>
-        <a class="hover:text-zinc-900 underline-offset-2 hover:underline" href="/disclaimer">${esc(L.links.disclaimer)}</a>
-      </nav>
+  return footerHtml(lang);
+}
+
+function publicChromePage(lang, themePref, title, body) {
+  const c = siteCopy(lang);
+  const themeAttr = themePref ? ` data-theme-pref="${themePref}"` : "";
+  return `<!DOCTYPE html>
+<html lang="${lang}"${themeAttr}>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${esc(title)} · SignalFolio</title>
+  ${HEAD_META}
+  ${THEME_HEAD}
+  <link rel="stylesheet" href="/public/home.css" />
+  <script>
+    async function sfSetLang(l){await fetch('/api/language',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({language:l})});location.reload();}
+  </script>
+</head>
+<body class="home-page">
+  <header class="top">
+    <div class="nav">
+      <a class="brand" href="/"><span class="mark" aria-hidden="true">↗</span> SignalFolio</a>
+      <div class="nav-right">
+        <a class="ghost" href="/signup">${esc(c.create)}</a>
+        <a class="ghost" href="/signin">${esc(c.signin)}</a>
+        ${themeSelect(lang)}
+        ${langSelect(lang)}
+      </div>
     </div>
-  </footer>`;
+  </header>
+  ${body}
+  ${footerHtml(lang)}
+</body>
+</html>`;
 }
 
 function legalPage(lang, kind, themePref) {
@@ -797,7 +824,7 @@ async function handle(req, res) {
     return serveFile(res, join(ROOT, "public", "favicon.svg"), "image/svg+xml", "public, max-age=86400");
   }
   if (method === "GET" && path === "/robots.txt") {
-    return send(res, 200, "User-agent: *\nAllow: /\nAllow: /signin\nAllow: /signup\nAllow: /terms\nAllow: /privacy\nAllow: /disclaimer\nDisallow: /api/\nDisallow: /app\n", { "content-type": "text/plain" });
+    return send(res, 200, "User-agent: *\nAllow: /\nAllow: /signin\nAllow: /signup\nAllow: /about\nAllow: /contact\nAllow: /terms\nAllow: /privacy\nAllow: /disclaimer\nDisallow: /api/\nDisallow: /app\n", { "content-type": "text/plain" });
   }
   if (method === "POST" && (path === "/cron/alerts" || path === "/cron/screen" || path === "/cron/filings")) {
     const secret = process.env.CRON_SECRET || "";
@@ -815,10 +842,15 @@ async function handle(req, res) {
   if (method === "GET" && (path === "/terms" || path === "/privacy" || path === "/disclaimer")) {
     return html(res, legalPage(lang, path.slice(1), themePref));
   }
+  if (method === "GET" && (path === "/about" || path === "/contact")) {
+    const c = siteCopy(lang);
+    const title = path === "/about" ? c.aboutUs : c.contact;
+    return html(res, publicChromePage(lang, themePref, title, simplePageBody(lang, path.slice(1))));
+  }
   const home = (u) => (!u.email_verified ? "/verify" : u.onboarded ? "/app" : "/onboarding");
   if (method === "GET" && path === "/") {
     if (user) return redirect(res, home(user));
-    return html(res, homePage(lang, themePref));
+    return html(res, homeDocument({ lang, themePref, themeHead: THEME_HEAD, themeSelect: themeSelect(lang), langSelect: langSelect(lang) }));
   }
   if (method === "GET" && (path === "/signin" || path === "/signup")) {
     if (user) return redirect(res, home(user));
@@ -894,7 +926,7 @@ async function handle(req, res) {
   // Everything below requires a session.
   if (!user) {
     if (path.startsWith("/api/")) return json(res, 401, { error: "unauthorized" });
-    if (!["/app", "/onboarding", "/settings", "/verify"].includes(path)) return html(res, errorPage(lang, 404, themePref), 404);
+    if (!["/app", "/onboarding", "/settings", "/verify"].includes(path) && !path.startsWith("/stock/")) return html(res, errorPage(lang, 404, themePref), 404);
     return redirect(res, "/signin");
   }
 
@@ -942,12 +974,47 @@ async function handle(req, res) {
     const settings = await getAlertSettings(user.id);
     return html(res, settingsPage(user, portfolio, settings, path === "/onboarding" && !user.onboarded));
   }
+  if (method === "GET" && path.startsWith("/stock/")) {
+    const symbol = decodeURIComponent(path.slice("/stock/".length)).trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9.\-]{0,15}$/.test(symbol)) return html(res, errorPage(lang, 404, themePref), 404);
+    return html(res, layout(lang, symbol, `
+    <main class="stock-page" id="stock-root" data-symbol="${esc(symbol)}"></main>
+    <link rel="stylesheet" href="/public/stock.css" />
+    <script src="/public/stock.js"></script>
+    <script src="/public/stock-hover.js"></script>`, { themePref, headerRight: `<a href="/app" class="text-xs font-semibold">${esc(t(lang, "backToDashboard"))}</a>` }));
+  }
+
+  if (method === "GET" && path === "/api/stock/hover") {
+    if (rateLimited(`stock:${user.id}`, 60, 60_000)) return json(res, 429, { error: "rate" });
+    const symbol = String(url.searchParams.get("s") ?? "").trim().toUpperCase();
+    if (!/^[A-Z0-9][A-Z0-9.\-]{0,15}$/.test(symbol)) return json(res, 400, { error: "symbol" });
+    try {
+      return json(res, 200, await getStockHover(symbol));
+    } catch (err) {
+      console.error("stock hover failed:", err.message);
+      return json(res, 200, { symbol, closes: [], pe: null, gross: null, net: null });
+    }
+  }
+  if (method === "GET" && path === "/api/stock") {
+    if (rateLimited(`stockpage:${user.id}`, 30, 60_000)) return json(res, 429, { error: "rate" });
+    const symbol = String(url.searchParams.get("s") ?? "").trim().toUpperCase();
+    const peer = String(url.searchParams.get("peer") ?? "").trim().toUpperCase() || null;
+    if (!/^[A-Z0-9][A-Z0-9.\-]{0,15}$/.test(symbol)) return json(res, 400, { error: "symbol" });
+    try {
+      return json(res, 200, await getStockPage(symbol, peer));
+    } catch (err) {
+      console.error("stock page failed:", err.message);
+      return json(res, 502, { error: "unavailable" });
+    }
+  }
+
   if (method === "GET" && path === "/app") {
     if (!user.onboarded) return redirect(res, "/onboarding");
     const page = (await readFile(join(ROOT, "index.html"), "utf8"))
       .replace('<html lang="en">', `<html lang="${user.language}"${themeAttr(user.theme)}>`)
       .replace("<!--THEME_HEAD-->", () => `${THEME_HEAD}\n  <script>window.SF_STRINGS = ${JSON.stringify(Object.fromEntries(DASHBOARD_STRINGS.map((k) => [k, t(user.language, k)]))).replace(/</g, "\\u003c")};</script>`)
-      .replace("<!--TAILWIND_HEAD-->", () => TAILWIND_HEAD);
+      .replace("<!--TAILWIND_HEAD-->", () => TAILWIND_HEAD)
+      .replace("<!--SITE_FOOTER-->", () => footerHtml(user.language));
     return html(res, page);
   }
 
